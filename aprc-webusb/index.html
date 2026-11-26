@@ -27,6 +27,7 @@ input[type=file]{display:block;width:100%;padding:9px;border:1px solid var(--lin
 .editor-toolbar .program-note{margin:6px 0 0}
 .editor-toolbar-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 12px}
 .mode-switch button[aria-pressed="true"]{color:#fff;background:var(--accent)}
+.mode-switch button[data-recommended="true"][aria-pressed="false"]{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--panel) 88%,var(--accent));box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 24%,transparent)}
 [hidden]{display:none!important}
 [role=status]:empty{display:none}
 summary{cursor:pointer;font-weight:700}
@@ -987,7 +988,8 @@ function setProgramMode(advanced){
   $("showAdvanced").setAttribute("aria-pressed",String(advanced));
   $("simpleEditor").hidden=advanced;
   for(const id of ["advancedEditor","advancedAi","advancedOptions","advancedDiagnostics"])$(id).hidden=!advanced;
-  if(!advanced)renderSimpleEditor();
+  if(advanced)$("showAdvanced").setAttribute("data-recommended","false");
+  else renderSimpleEditor();
 }
 
 function updateSimpleControls(){
@@ -1094,6 +1096,7 @@ function renderSimpleEditor(){
   }
   $("simpleFields").hidden=!simpleProfile;
   $("simpleTemplate").hidden=!ready||!!simpleProfile;
+  $("showAdvanced").setAttribute("data-recommended",String(ready&&!simpleProfile));
   updateSimpleControls();
   if(!simpleProfile){
     $("simpleNote").textContent=ready?
