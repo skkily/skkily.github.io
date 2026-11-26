@@ -23,7 +23,38 @@ button{border:0;border-radius:9px;padding:9px 13px;font:inherit;font-weight:700;
 .grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,.75fr);gap:16px}.stack{display:grid;gap:16px;align-content:start}.section{padding:18px}.head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:13px}.row,.actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}.metric{padding:13px;min-width:0}.metric small{display:block;color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em}.metric b{display:block;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 textarea{display:block;width:100%;min-height:470px;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel);color:var(--ink);font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}pre{margin:0;white-space:pre-wrap;overflow:auto;max-height:380px;padding:11px;border-radius:10px;background:#09111c;color:#bfdbfe;font:11px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}.help{margin-top:10px}
 input[type=file]{display:block;width:100%;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink)}progress{width:100%;height:10px;margin-top:12px;accent-color:var(--accent)}
-.mode-switch{margin-bottom:14px}.mode-switch button[aria-pressed="true"]{color:#fff;background:var(--accent)}.simple-fields{border:0;margin:0;padding:0;min-width:0}.simple-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.simple-grid label{display:grid;gap:4px}.simple-grid input,.simple-grid select{box-sizing:border-box;width:100%;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit}.simple-fields legend{font-weight:700;margin-bottom:8px}[role=status]:empty{display:none}summary{cursor:pointer;font-weight:700}details[open]>summary{margin-bottom:10px}.secondary-options{margin-top:12px}
+.editor-toolbar{position:sticky;top:0;z-index:1;margin:-4px 0 10px;padding:6px 0 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+.editor-toolbar .program-note{margin:6px 0 0}
+.editor-toolbar-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 12px}
+.mode-switch button[aria-pressed="true"]{color:#fff;background:var(--accent)}
+[hidden]{display:none!important}
+[role=status]:empty{display:none}
+summary{cursor:pointer;font-weight:700}
+details[open]>summary{margin-bottom:10px}
+.secondary-options{margin-top:12px}
+.configuration{container-type:inline-size}
+.simple-fields{border:0;margin:0;padding:0;min-width:0}
+.simple-setting-layout,.simple-secondary-settings,.simple-mapping-layout{display:grid;gap:12px;align-items:start}
+.simple-group{min-width:0;padding:14px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--panel) 65%,var(--bg))}
+.simple-fields h3,.simple-fields h4{margin:0 0 10px;font-size:.91rem}
+.simple-fields h4{color:var(--muted);font-size:.82rem}
+.simple-setting-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.simple-setting-grid label{display:grid;gap:4px;min-width:0;font-size:.86rem}
+.simple-setting-grid label:last-child:nth-child(odd){grid-column:1/-1}
+.simple-fields input,.simple-fields select{width:100%;min-width:0;min-height:36px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;font-size:.86rem}
+.simple-mapping{margin-top:18px}
+.simple-button-row{display:grid;grid-template-columns:minmax(5.1rem,.75fr) minmax(0,1.25fr);align-items:center;gap:8px;font-size:.86rem}
+.simple-button-row+.simple-button-row{margin-top:7px}
+@container (min-width: 500px){
+  .simple-setting-layout,.simple-mapping-layout{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width: 499px){
+  .editor-toolbar-row>.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .editor-toolbar-row button{padding-inline:6px}
+}
+@container (max-width: 290px){
+  .simple-setting-grid{grid-template-columns:1fr}
+}
 @media(max-width:820px){header{display:grid}.connection{min-width:0}.grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}}@media(max-width:500px){.shell{width:calc(100% - 18px);padding-top:18px}.metrics{grid-template-columns:1fr 1fr}.actions button{flex:1 1 135px}}
 </style>
 </head>
@@ -43,19 +74,34 @@ input[type=file]{display:block;width:100%;padding:9px;border:1px solid var(--lin
 
   <main class="grid">
     <div class="stack">
-      <section class="card section"><div class="head"><h2>遥控器配置</h2></div>
-        <div class="actions mode-switch" role="group" aria-label="配置编辑模式">
-          <button id="showSimple" type="button" class="secondary" aria-pressed="true">简单模式</button>
-          <button id="showAdvanced" type="button" class="secondary" aria-pressed="false">高级模式 · JSON</button>
+      <section class="card section configuration"><div class="head"><h2>遥控器配置</h2></div>
+        <div class="editor-toolbar">
+          <div class="editor-toolbar-row">
+            <div class="actions mode-switch" role="group" aria-label="配置编辑模式">
+              <button id="showSimple" type="button" class="secondary" aria-pressed="true">简单模式</button>
+              <button id="showAdvanced" type="button" class="secondary" aria-pressed="false">高级模式 · JSON</button>
+            </div>
+            <div class="actions"><button id="upload" class="device" disabled>保存并应用</button><button id="read" class="secondary device" disabled>读取配置</button></div>
+          </div>
+          <div id="programNote" class="note program-note" role="status"></div>
         </div>
         <div id="simpleEditor">
           <p id="simpleNote" class="note" aria-live="polite">连接设备后可编辑常用设置。</p>
-          <fieldset id="simpleFields" class="simple-fields" hidden disabled>
-            <legend>触控板与状态灯</legend>
-            <div id="simpleParameters" class="simple-grid"></div>
-            <details class="secondary-options"><summary>按键映射</summary>
-              <div id="simpleBindings" class="simple-grid"></div>
-            </details>
+          <fieldset id="simpleFields" class="simple-fields" aria-label="常用配置" hidden disabled>
+            <div class="simple-setting-layout">
+              <section id="simplePointer" class="simple-group"><h3>触控板</h3><div id="simplePointerFields" class="simple-setting-grid"></div></section>
+              <div id="simpleSecondarySettings" class="simple-secondary-settings">
+                <section id="simpleScroll" class="simple-group"><h3>边缘滚动</h3><div id="simpleScrollFields" class="simple-setting-grid"></div></section>
+                <section id="simpleLed" class="simple-group"><h3>状态灯</h3><div id="simpleLedFields" class="simple-setting-grid"></div></section>
+              </div>
+            </div>
+            <section id="simpleBindings" class="simple-mapping">
+              <h3>按键映射</h3>
+              <div class="simple-mapping-layout">
+                <section id="simpleNavigation" class="simple-group"><h4>导航按键</h4><div id="simpleNavigationFields"></div></section>
+                <section id="simpleMedia" class="simple-group"><h4>媒体按键</h4><div id="simpleMediaFields"></div></section>
+              </div>
+            </section>
           </fieldset>
           <button id="simpleTemplate" class="secondary" type="button" hidden disabled>新建简单配置草稿</button>
         </div>
@@ -69,9 +115,7 @@ input[type=file]{display:block;width:100%;padding:9px;border:1px solid var(--lin
   "modes": {"Default": {"bindings": []}}
 }</textarea>
         </div>
-        <div class="actions" style="margin-top:12px"><button id="upload" class="device" disabled>保存并应用</button><button id="read" class="secondary device" disabled>读取配置</button></div>
         <div class="actions help" id="advancedAi" hidden><button id="copyAi" class="secondary device" disabled>复制配置给 AI</button><button id="copyAiError" class="secondary" hidden disabled>复制配置和错误给 AI</button></div>
-        <div id="programNote" class="note help" role="status"></div>
         <details id="advancedOptions" class="secondary-options" hidden><summary>示例与重置</summary>
           <div class="actions"><button id="factoryDraft" class="secondary">载入空白示例</button><button id="factory" class="danger device" disabled>恢复默认配置</button></div>
         </details>
@@ -824,23 +868,32 @@ const $=id=>document.getElementById(id);const deviceButtons=[...document.querySe
 
 // Starter profile mirrors the firmware factory Program, including microphone lifecycle.
 const simpleFactory={"schema":"aprc.program/1","initial_mode":"Default","state":{},"macros":{},"modes":{"Default":{"bindings":[{"on":{"event":"button.press","button":"TV"},"do":[{"call":"hid.consumer.tap","args":{"usage":547}}]},{"on":{"event":"button.press","button":"VOL_UP"},"do":[{"call":"hid.consumer.tap","args":{"usage":233}}]},{"on":{"event":"button.press","button":"VOL_DOWN"},"do":[{"call":"hid.consumer.tap","args":{"usage":234}}]},{"on":{"event":"button.press","button":"MUTE"},"do":[{"call":"hid.consumer.tap","args":{"usage":226}}]},{"on":{"event":"button.press","button":"PLAY_PAUSE"},"do":[{"call":"hid.consumer.tap","args":{"usage":205}}]},{"on":{"event":"button.press","button":"BACK"},"do":[{"call":"hid.keyboard.tap","args":{"key":"ESCAPE"}}]},{"on":{"event":"button.press","button":"UP"},"do":[{"call":"hid.keyboard.tap","args":{"key":"ARROW_UP"}}]},{"on":{"event":"button.press","button":"RIGHT"},"do":[{"call":"hid.keyboard.tap","args":{"key":"ARROW_RIGHT"}}]},{"on":{"event":"button.press","button":"DOWN"},"do":[{"call":"hid.keyboard.tap","args":{"key":"ARROW_DOWN"}}]},{"on":{"event":"button.press","button":"LEFT"},"do":[{"call":"hid.keyboard.tap","args":{"key":"ARROW_LEFT"}}]},{"on":{"event":"button.press","button":"SELECT"},"do":[{"call":"hid.mouse.hold","args":{"button":"LEFT"}}]},{"on":{"event":"button.press","button":"SIRI"},"do":[{"call":"audio.capture.open","args":{"head_discard_ms":0}},{"call":"hid.consumer.tap","args":{"usage":207}}]},{"on":{"event":"button.release","button":"SIRI"},"do":[{"call":"audio.capture.close"}]},{"on":{"event":"audio.capture.drained"},"do":[{"call":"hid.consumer.tap","args":{"usage":207}}]}]}}};
-const simpleParameterLabels = {
-  "touch.mouse.sensitivity": "鼠标速度",
-  "touch.mouse.orientation": "触控方向",
-  "touch.mouse.invert_x": "反转横向",
-  "touch.mouse.invert_y": "反转纵向",
-  "touch.mouse.tap_click_enabled": "轻触点击",
-  "touch.mouse.tap_max_duration_s": "最长轻触时间（秒）",
-  "touch.mouse.ring_scroll_enabled": "环形滚动",
-  "touch.mouse.ring_scroll_invert": "反转滚动方向",
-  "touch.mouse.ring_speed": "滚动速度",
-  "led.brightness": "状态灯亮度"
-};
-const simpleButtonLabels = {
-  TV:"电视", VOL_UP:"音量加", VOL_DOWN:"音量减", MUTE:"静音",
-  PLAY_PAUSE:"播放 / 暂停", BACK:"返回", UP:"上", RIGHT:"右", DOWN:"下",
-  LEFT:"左", SELECT:"触控板按下"
-};
+const simpleParameterGroups = [
+  {id:"simplePointer",fields:{
+    "touch.mouse.sensitivity":"鼠标速度",
+    "touch.mouse.orientation":"触控方向",
+    "touch.mouse.invert_x":"反转横向",
+    "touch.mouse.invert_y":"反转纵向",
+    "touch.mouse.tap_click_enabled":"轻触点击",
+    "touch.mouse.tap_max_duration_s":"最长轻触（秒）"
+  }},
+  {id:"simpleScroll",fields:{
+    "touch.mouse.ring_scroll_enabled":"启用滚动",
+    "touch.mouse.ring_scroll_invert":"反转滚动方向",
+    "touch.mouse.ring_speed":"滚动速度"
+  }},
+  {id:"simpleLed",fields:{"led.brightness":"亮度（%）"}}
+];
+const simpleButtonGroups = [
+  {id:"simpleNavigation",fields:{
+    SELECT:"触控板按下", UP:"方向上", DOWN:"方向下", LEFT:"方向左", RIGHT:"方向右", BACK:"返回"
+  }},
+  {id:"simpleMedia",fields:{
+    TV:"电视", PLAY_PAUSE:"播放 / 暂停", VOL_UP:"音量加", VOL_DOWN:"音量减", MUTE:"静音"
+  }}
+];
+const simpleParameterLabels=Object.assign({},...simpleParameterGroups.map(group=>group.fields));
+const simpleButtonLabels=Object.assign({},...simpleButtonGroups.map(group=>group.fields));
 const simpleButtonActions = [
   ["左键（可拖动）","hid.mouse.hold","button","LEFT"],
   ["右键","hid.mouse.click","button","RIGHT"],
@@ -944,8 +997,9 @@ function updateSimpleControls(){
   $("upload").disabled=!device||otaActive||(!advancedMode&&(!ready||!simpleProfile));
 }
 
-function addSimpleField(container,label,control){
+function addSimpleField(container,label,control,className=""){
   const field=document.createElement("label");
+  field.className=className;
   field.append(label,control);
   container.append(field);
 }
@@ -973,14 +1027,14 @@ function updateSimpleParameter(profile,parameter,value){
   setEditorSource(JSON.stringify(profile.program,null,2),true,"有未保存的配置修改。",false);
 }
 
-function renderSimpleParameter(profile,parameter){
+function renderSimpleParameter(profile,parameter,container){
   const discrete=parameter.type==="boolean"||parameter.type==="enum";
   const control=document.createElement(discrete?"select":"input");
   const action=profile.entries.get(parameter.setter);
   const defaultValue=parameter.default;
   if(discrete){
     addSimpleOption(control,parameter.type==="boolean"?
-      "设备默认（"+(defaultValue?"开启":"关闭")+"）":"设备默认（"+defaultValue+"°）","");
+      "默认（"+(defaultValue?"开启":"关闭")+"）":"默认（"+defaultValue+"°）","");
     if(parameter.type==="boolean"){
       addSimpleOption(control,"开启",true);
       addSimpleOption(control,"关闭",false);
@@ -992,7 +1046,7 @@ function renderSimpleParameter(profile,parameter){
     control.min=parameter.range[0];
     control.max=parameter.range[1];
     control.step=parameter.type==="integer"?"1":"any";
-    control.placeholder=defaultValue===null?"使用设备亮度":String(defaultValue)+"（设备默认）";
+    control.placeholder=defaultValue===null?"设备默认":String(defaultValue)+"（默认）";
   }
   control.value=action?String(action.args[parameter.arg]):"";
   control.addEventListener("input",()=>{
@@ -1004,10 +1058,10 @@ function renderSimpleParameter(profile,parameter){
     }
     if(value===undefined||simpleParameterValue(parameter,value))updateSimpleParameter(profile,parameter,value);
   });
-  addSimpleField($("simpleParameters"),parameter.label,control);
+  addSimpleField(container,parameter.label,control);
 }
 
-function renderSimpleBinding(profile,name){
+function renderSimpleBinding(profile,name,container){
   const select=document.createElement("select");
   addSimpleOption(select,"无映射","");
   for(const [index,{label}] of profile.actions.entries())addSimpleOption(select,label,index);
@@ -1027,7 +1081,7 @@ function renderSimpleBinding(profile,name){
     }
     setEditorSource(JSON.stringify(profile.program,null,2),true,"有未保存的配置修改。",false);
   });
-  addSimpleField($("simpleBindings"),simpleButtonLabels[name],select);
+  addSimpleField(container,simpleButtonLabels[name],select,"simple-button-row");
 }
 
 function renderSimpleEditor(){
@@ -1048,10 +1102,24 @@ function renderSimpleEditor(){
     return;
   }
   $("simpleNote").textContent="留空使用设备默认值。";
-  $("simpleParameters").replaceChildren();
-  $("simpleBindings").replaceChildren();
-  for(const parameter of simpleProfile.parameters)renderSimpleParameter(simpleProfile,parameter);
-  for(const {name} of simpleProfile.buttons)renderSimpleBinding(simpleProfile,name);
+  const parameters=new Map(simpleProfile.parameters.map(parameter=>[parameter.path+"."+parameter.name,parameter]));
+  for(const group of simpleParameterGroups){
+    const container=$(group.id+"Fields");
+    const fields=Object.keys(group.fields).filter(name=>parameters.has(name));
+    $(group.id).hidden=fields.length===0;
+    container.replaceChildren();
+    for(const name of fields)renderSimpleParameter(simpleProfile,parameters.get(name),container);
+  }
+  $("simpleSecondarySettings").hidden=$("simpleScroll").hidden&&$("simpleLed").hidden;
+  const buttons=new Set(simpleProfile.buttons.map(button=>button.name));
+  for(const group of simpleButtonGroups){
+    const container=$(group.id+"Fields");
+    const names=Object.keys(group.fields).filter(name=>buttons.has(name));
+    $(group.id).hidden=names.length===0;
+    container.replaceChildren();
+    for(const name of names)renderSimpleBinding(simpleProfile,name,container);
+  }
+  $("simpleBindings").hidden=buttons.size===0;
 }
 
 function checkSimpleSave(){
