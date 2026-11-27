@@ -20,7 +20,9 @@
 h1{margin:.15rem 0;font-size:clamp(1.7rem,4vw,2.4rem);letter-spacing:-.04em}h2{margin:0;font-size:1.05rem}.note,.muted{color:var(--muted);font-size:.84rem}
 .card{background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}.connection{padding:13px;display:flex;align-items:center;gap:9px;min-width:300px}.status{color:var(--muted);font-size:.82rem;min-width:0;overflow-wrap:anywhere}
 button{border:0;border-radius:9px;padding:9px 13px;font:inherit;font-weight:700;color:#fff;background:var(--accent);cursor:pointer}button:hover:not(:disabled){filter:brightness(1.08)}button:disabled{opacity:.42;cursor:not-allowed}button.secondary{color:var(--ink);background:color-mix(in srgb,var(--panel) 80%,var(--line));border:1px solid var(--line)}button.danger{color:var(--danger);background:transparent;border:1px solid color-mix(in srgb,var(--danger) 45%,var(--line))}
-.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,.75fr);gap:16px}.stack{display:grid;gap:16px;align-content:start}.section{padding:18px}.head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:13px}.row,.actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}.metric{padding:13px;min-width:0}.metric small{display:block;color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em}.metric b{display:block;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,.75fr);gap:16px}.stack{display:grid;gap:16px;align-content:start}.section{padding:18px}.head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:13px}.row,.actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.remote-summary{display:flex;flex-wrap:wrap;align-items:center;gap:5px 18px;width:fit-content;max-width:100%;margin:-4px 0 16px;padding:8px 13px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--muted);font-size:.88rem}
+.remote-summary b{color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums}
 textarea{display:block;width:100%;min-height:470px;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel);color:var(--ink);font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}pre{margin:0;white-space:pre-wrap;overflow:auto;max-height:380px;padding:11px;border-radius:10px;background:#09111c;color:#bfdbfe;font:11px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}.help{margin-top:10px}
 input[type=file]{display:block;width:100%;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink)}progress{width:100%;height:10px;margin-top:12px;accent-color:var(--accent)}
 .editor-toolbar{position:sticky;top:0;z-index:1;margin:-4px 0 10px;padding:6px 0 10px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -62,7 +64,7 @@ details[open]>summary{margin-bottom:10px}
 @container (max-width: 290px){
   .simple-setting-grid{grid-template-columns:1fr}
 }
-@media(max-width:820px){header{display:grid}.connection{min-width:0}.grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}}@media(max-width:500px){.shell{width:calc(100% - 18px);padding-top:18px}.metrics{grid-template-columns:1fr 1fr}.actions button{flex:1 1 135px}}
+@media(max-width:820px){header{display:grid}.connection{min-width:0}.grid{grid-template-columns:1fr}}@media(max-width:500px){.shell{width:calc(100% - 18px);padding-top:18px}.actions button{flex:1 1 135px}}
 </style>
 </head>
 <body>
@@ -72,11 +74,9 @@ details[open]>summary{margin-bottom:10px}
     <div class="card connection"><button id="connect">连接 USB</button><button id="disconnect" class="secondary" disabled>断开 USB</button><span id="status" class="status" role="status">未连接</span></div>
   </header>
 
-  <div class="metrics" aria-live="polite">
-    <div class="card metric"><small>配置</small><b id="program">未连接</b></div>
-    <div class="card metric"><small>当前模式</small><b id="mode">—</b></div>
-    <div class="card metric"><small>蓝牙</small><b id="ble">—</b><span class="note">遥控器电量 <span id="remoteBattery">未知</span></span></div>
-    <div class="card metric"><small>麦克风</small><b id="usb">—</b></div>
+  <div id="remoteSummary" class="remote-summary" role="status" hidden>
+    <span>遥控器 <b id="ble">状态未知</b></span>
+    <span id="batterySummary" hidden>电量 <b id="remoteBattery"></b></span>
   </div>
 
   <main class="grid">
@@ -1156,7 +1156,7 @@ function setProgramNotice(text,error=false){
 }
 function log(text){$("diagnostics").textContent=text}
 function updateAiButtons(){$("copyAi").disabled=!device||otaActive||!manifestCache||activeProgramCache===null;$("copyAiError").hidden=!lastProgramError;$("copyAiError").disabled=$("copyAi").disabled||!lastProgramError}
-let bluetoothStatus=null, bluetoothAction=null;
+let bluetoothStatus=null, bluetoothAction=null, remoteStatusTimer=null;
 
 function updateBluetoothControls(){
   const status=bluetoothStatus;
@@ -1350,8 +1350,10 @@ async function openDevice(){
   }
   if(!device)return;
   setConnectionStatus("已连接");
+  renderRemoteSummary();
   startReadLoop(target,input);
   await refreshAll();
+  if(device===target)scheduleRemoteStatusRefresh(target);
 }
 
 async function closeDevice(message="已断开",error=false){
@@ -1366,11 +1368,9 @@ async function closeDevice(message="已断开",error=false){
   bluetoothStatus=null;
   bluetoothAction=null;
   $("bluetoothActionStatus").textContent="";
-  $("program").textContent="未连接";
-  $("mode").textContent="—";
-  $("ble").textContent="—";
-  $("usb").textContent="—";
-  $("remoteBattery").textContent="未知";
+  clearTimeout(remoteStatusTimer);
+  remoteStatusTimer=null;
+  renderRemoteSummary();
   $("statusJson").textContent="—";
   $("runtimeJson").textContent="—";
   $("capabilities").textContent="尚未读取";
@@ -1460,28 +1460,58 @@ async function readProgram(expectedSource=$("source").value,reset=false){
 async function uploadProgram(expectedSource=$("source").value){return exclusive(async()=>{
   if($("source").value!==expectedSource)throw new Error("配置草稿已修改，请重新保存。");
   let value=expectedSource,editorAtUpload;try{const parsed=JSON.parse(value);value=JSON.stringify(parsed);$("source").value=JSON.stringify(parsed,null,2);editorAtUpload=$("source").value}catch(e){throw new Error("JSON 语法错误："+e.message)}const manifest=await readManifestUnlocked(),bytes=encoder.encode(value),maxBytes=Number(manifest?.limits?.max_json_bytes);if(!Number.isSafeInteger(maxBytes)||maxBytes<1)throw new Error("设备 Manifest 缺少有效的 Program 大小限制");if(bytes.length===0||bytes.length>maxBytes)throw new Error("Program 大小必须为 1.."+maxBytes+" 字节");setProgramNotice("正在保存配置…");let line=await sendAndWait("PROGRAM_BEGIN "+bytes.length,l=>l.startsWith("OK PROGRAM_BEGIN size="),5000);if(parseSize(line)!==bytes.length)throw new Error("设备拒绝 Program 大小");for(let offset=0;offset<bytes.length;offset+=160){const chunk=bytes.slice(offset,Math.min(offset+160,bytes.length));line=await sendAndWait("PROGRAM_DATA "+offset+" "+hex(chunk),l=>l.startsWith("OK PROGRAM_DATA offset="),5000);if(!line.includes("offset="+offset))throw new Error("设备拒绝数据块 "+offset);setProgramNotice("正在保存配置 "+Math.round((offset+chunk.length)*100/bytes.length)+"%")}line=await sendAndWait("PROGRAM_END",l=>l.startsWith("OK PROGRAM_VALIDATE_OK "),10000);if(line.startsWith("ERR "))throw new Error(errorText(line));await sendAndWait("PROGRAM_ACTIVATE",l=>l.startsWith("OK PROGRAM_ACTIVATED"),10000);activeProgramCache=value;if($("source").value===editorAtUpload)setEditorSource(JSON.stringify(JSON.parse(value),null,2),false,"配置已保存并应用");setProgramNotice("配置已保存并应用。")})}
-async function refreshInfo(){const line=await command("PROGRAM_INFO",l=>l.startsWith("OK PROGRAM_INFO "));const fields=Object.fromEntries(line.slice("OK PROGRAM_INFO ".length).split(" ").map(x=>x.split("=")).filter(x=>x.length===2));programInfo=fields;$("program").textContent=fields.generation?"已载入":"—";$("mode").textContent=fields.mode||"—"}
-async function refreshStatus(){
+async function refreshInfo(){const line=await command("PROGRAM_INFO",l=>l.startsWith("OK PROGRAM_INFO "));const fields=Object.fromEntries(line.slice("OK PROGRAM_INFO ".length).split(" ").map(x=>x.split("=")).filter(x=>x.length===2));programInfo=fields}
+function renderRemoteSummary(status){
+  const summary=$("remoteSummary");
+  summary.hidden=!device;
+  const link=status?.link;
+  const label={
+    READY:"已连接",
+    SCANNING:"扫描中",
+    CONNECTING:"连接中",
+    IDLE:status?.bonds>0?"已配对，未连接":"未配对"
+  }[link]||"状态未知";
+  const linkValue=$("ble");
+  if(linkValue.textContent!==label)linkValue.textContent=label;
+  const battery=status?.battery;
+  const hasBattery=link==="READY"&&Number.isInteger(battery)&&battery>=0&&battery<=100;
+  $("batterySummary").hidden=!hasBattery;
+  const batteryValue=$("remoteBattery");
+  const batteryText=hasBattery?battery+"%":"";
+  if(batteryValue.textContent!==batteryText)batteryValue.textContent=batteryText;
+}
+
+async function refreshStatus(includeDetails=true){
   const target=device;
   const line=await command("STATUS",l=>l.startsWith("OK STATUS "));
   if(device!==target)return;
   const json=line.slice("OK STATUS ".length);
   try{
     const status=JSON.parse(json);
-    $("statusJson").textContent=JSON.stringify(status,null,2);
+    if(includeDetails)$("statusJson").textContent=JSON.stringify(status,null,2);
     bluetoothStatus=status;
-    const linkLabels={READY:"已连接",SCANNING:"扫描中",CONNECTING:"连接中",IDLE:"待机"};
-    $("ble").textContent=(linkLabels[status.link]||status.link||"—")+" · "+(status.bonds??0)+" 个绑定";
-    const battery=status.battery;
-    $("remoteBattery").textContent=Number.isInteger(battery)&&battery>=0&&battery<=100?
-      battery+"%":"未知";
-    $("usb").textContent=status.gate?"录音中":status.mic?"就绪":"未开启";
+    renderRemoteSummary(status);
     updateBluetoothControls();
     return status;
   }catch(e){
-    $("statusJson").textContent=json;
+    if(includeDetails)$("statusJson").textContent=json;
     throw e;
   }
+}
+
+function scheduleRemoteStatusRefresh(target){
+  remoteStatusTimer=setTimeout(async()=>{
+    if(device!==target)return;
+    if(!document.hidden&&!otaActive&&!diagnosticBusy&&!touchCapture&&!bluetoothAction){
+      try{await refreshStatus(false)}catch(_){
+        if(device!==target)return;
+        bluetoothStatus=null;
+        renderRemoteSummary();
+        updateBluetoothControls();
+      }
+    }
+    if(device===target)scheduleRemoteStatusRefresh(target);
+  },4000);
 }
 async function refreshCaps(){return exclusive(async()=>{const first=await sendAndWait("CAPABILITIES",l=>l.startsWith("OK CAPABILITIES count="));const rows=[first];while(true){const line=await waitLine(l=>l.startsWith("OK CAPABILITY ")||l==="OK CAPABILITIES_END",5000);rows.push(line);if(line==="OK CAPABILITIES_END")break}$("capabilities").textContent=rows.join("\n")})}
 function manifestRecord(line,prefix){try{return JSON.parse(line.slice(prefix.length))}catch(e){throw new Error("设备 "+prefix.trim()+" 返回了无效或截断的 JSON："+e.message)}}
@@ -1735,7 +1765,7 @@ async function doAction(fn,reportError=message=>setProgramNotice(message,true)){
 }
 async function refreshAll(){
   const target=device;
-  await doAction(async()=>{await refreshStatus()},message=>{$("bluetoothActionStatus").textContent=message});
+  await doAction(async()=>{await refreshStatus()},message=>{if(device===target)$("bluetoothActionStatus").textContent=message;});
   if(device!==target)return;
   await doAction(async()=>{
     await readManifest();
