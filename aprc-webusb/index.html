@@ -387,7 +387,6 @@ details[open]>summary{margin-bottom:11px}
         <div class="head"><h2>设备状态</h2></div>
         <pre id="statusJson">—</pre>
         <details class="secondary-options"><summary>运行参数与 NVS 用量</summary><pre id="runtimeJson">—</pre></details>
-        <details class="secondary-options"><summary>能力清单</summary><div class="actions"><button id="caps" class="secondary device" disabled>读取能力清单</button></div><pre id="capabilities" class="help">尚未读取</pre></details>
       </details>
     </div>
 
@@ -1909,7 +1908,6 @@ async function closeDevice(message="已断开",error=false){
   renderRemoteSummary();
   $("statusJson").textContent="—";
   $("runtimeJson").textContent="—";
-  $("capabilities").textContent="尚未读取";
   finishTouchCapture("USB 已断开");
   manifestCache=null;
   activeProgramCache=null;
@@ -2121,7 +2119,6 @@ function scheduleRemoteStatusRefresh(target){
     if(device===target)scheduleRemoteStatusRefresh(target);
   },4000);
 }
-async function refreshCaps(){return exclusive(async()=>{const first=await sendAndWait("CAPABILITIES",l=>l.startsWith("OK CAPABILITIES count="));const rows=[first];while(true){const line=await waitLine(l=>l.startsWith("OK CAPABILITY ")||l==="OK CAPABILITIES_END",5000);rows.push(line);if(line==="OK CAPABILITIES_END")break}$("capabilities").textContent=rows.join("\n")})}
 function manifestRecord(line,prefix){try{return JSON.parse(line.slice(prefix.length))}catch(e){throw new Error("设备 "+prefix.trim()+" 返回了无效或截断的 JSON："+e.message)}}
 async function readManifest(force=false){return exclusive(()=>readManifestUnlocked(force))}
 // Caller holds the command queue; avoid nesting exclusive() during a save.
@@ -2510,7 +2507,6 @@ $("refresh").addEventListener("click",()=>doAction(async()=>{
   await refreshInfo();
   await refreshRuntime();
 },message=>{$("bluetoothActionStatus").textContent=message;}));
-$("caps").addEventListener("click",()=>doAction(refreshCaps,message=>{$("capabilities").textContent=message;}));
 $("copyAi").addEventListener("click",()=>doAction(()=>copyAiContext(false)));$("copyAiError").addEventListener("click",()=>doAction(()=>copyAiContext(true)));
 $("exportDiag").addEventListener("click",()=>runDiagnosticAction(exportDiagnostics));
 $("clearDiag").addEventListener("click",()=>runDiagnosticAction(clearDiagnostics));
