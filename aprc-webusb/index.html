@@ -299,6 +299,93 @@ details[open]>summary{margin-bottom:11px}
 }
 @media(max-width:860px){header{display:grid}.connection{min-width:0}.grid{grid-template-columns:1fr}}
 @media(max-width:500px){.shell{width:calc(100% - 18px);padding-top:18px}.actions button,.actions a.secondary{flex:1 1 130px}}
+.debug-banner{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px 12px;
+  padding:10px 13px;
+  margin-bottom:14px;
+  border-radius:11px;
+  border:1px solid color-mix(in srgb,var(--accent) 32%,var(--line));
+  background:color-mix(in srgb,var(--panel-muted) 86%,var(--accent));
+  font-size:.84rem;
+}
+.debug-banner[data-state="warn"]{
+  border-color:color-mix(in srgb,var(--danger) 45%,var(--line));
+  background:color-mix(in srgb,var(--panel-muted) 86%,var(--danger));
+}
+.debug-layout{display:grid;grid-template-columns:minmax(220px,.88fr) minmax(0,1.12fr);gap:14px;align-items:start}
+@container (max-width: 560px){.debug-layout{grid-template-columns:1fr}}
+.debug-card{
+  min-width:0;
+  padding:14px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--panel-muted);
+}
+.debug-card h3{margin:0 0 8px;font-size:.92rem}
+.debug-remote-wrap{display:grid;justify-items:center;gap:10px}
+.debug-remote-svg{width:min(210px,100%);height:auto;display:block;filter:drop-shadow(0 12px 24px rgba(15,23,42,.18))}
+.remote-body{fill:url(#remoteMetal);stroke:color-mix(in srgb,var(--ink) 22%,transparent);stroke-width:1.6}
+.remote-ring{fill:color-mix(in srgb,var(--panel) 25%,#1e293b);stroke:color-mix(in srgb,var(--ink) 18%,transparent);stroke-width:1.2}
+.remote-pad{fill:color-mix(in srgb,var(--panel) 18%,#0f172a);stroke:color-mix(in srgb,var(--ink) 24%,transparent);stroke-width:1.2}
+.remote-btn{transition:transform .11s ease,filter .12s ease}
+.remote-btn .btn-surface{fill:#1e293b;stroke:rgba(255,255,255,.16);stroke-width:1.2;transition:fill .1s ease,stroke .1s ease}
+.remote-btn text,.remote-btn path.btn-icon{fill:#e2e8f0;pointer-events:none}
+.remote-btn path.btn-icon-stroke{stroke:#e2e8f0;fill:none;pointer-events:none}
+.remote-btn[data-tested="true"] .btn-surface{stroke:color-mix(in srgb,var(--ok) 65%,rgba(255,255,255,.2))}
+.remote-btn[data-pressed="true"]{filter:drop-shadow(0 0 10px rgba(34,197,94,.75));transform:scale(.96)}
+.remote-btn[data-pressed="true"] .btn-surface{fill:#16a34a;stroke:#bbf7d0;stroke-width:1.8}
+.remote-btn[data-pressed="true"] text,.remote-btn[data-pressed="true"] path.btn-icon{fill:#fff}
+.remote-btn[data-pressed="true"] path.btn-icon-stroke{stroke:#fff}
+.remote-ring-btn .btn-surface{fill:rgba(30,41,59,.78)}
+.remote-touch-dot{fill:#38bdf8;stroke:#fff;stroke-width:2;opacity:.92}
+.remote-touch-dot[data-hover="true"]{fill:#94a3b8;opacity:.5}
+.debug-check-list{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;width:100%}
+.debug-chip{
+  padding:3px 8px;
+  border-radius:999px;
+  border:1px solid var(--line);
+  background:var(--panel);
+  color:var(--muted);
+  font:700 .72rem ui-monospace,SFMono-Regular,Consolas,monospace;
+  transition:all .12s ease;
+}
+.debug-chip[data-tested="true"]{border-color:var(--ok);color:var(--ok);background:color-mix(in srgb,var(--ok) 11%,var(--panel))}
+.debug-chip[data-pressed="true"]{border-color:var(--accent);color:#fff;background:var(--accent);transform:scale(1.06)}
+.debug-stack{display:grid;gap:14px}
+.debug-audio-canvas{
+  display:block;
+  width:100%;
+  height:108px;
+  border-radius:10px;
+  border:1px solid var(--line);
+  background:#09111c;
+}
+.debug-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:9px}
+.debug-card select{flex:1;min-width:160px;min-height:36px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;font-size:.84rem}
+.debug-card audio{width:100%;margin-top:9px;height:36px}
+.led-picker-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px}
+input[type=color].led-color-input{
+  width:46px;
+  height:36px;
+  padding:2px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:var(--panel);
+  cursor:pointer;
+}
+.led-swatches{display:flex;gap:7px;align-items:center}
+.led-swatch{
+  width:24px;
+  height:24px;
+  padding:0;
+  border-radius:999px;
+  border:2px solid color-mix(in srgb,var(--ink) 25%,transparent);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);
+}
 </style>
 </head>
 <body>
@@ -328,6 +415,7 @@ details[open]>summary{margin-bottom:11px}
             <div class="actions mode-switch" role="group" aria-label="配置编辑模式">
               <button id="showSimple" type="button" class="secondary" aria-pressed="true">简单模式</button>
               <button id="showAdvanced" type="button" class="secondary" aria-pressed="false">高级模式 · JSON</button>
+              <button id="showDebug" type="button" class="secondary" aria-pressed="false">调试模式</button>
             </div>
             <div class="actions"><button id="upload" class="device" disabled>保存并应用</button><button id="read" class="secondary device" disabled>读取配置</button></div>
           </div>
@@ -382,6 +470,116 @@ details[open]>summary{margin-bottom:11px}
         <details id="advancedOptions" class="secondary-options" hidden><summary>示例与重置</summary>
           <div class="actions"><button id="factoryDraft" class="secondary">载入空白示例</button><button id="factory" class="danger device" disabled>恢复默认配置</button></div>
         </details>
+        <div id="debugPanel" hidden>
+          <div id="debugBanner" class="debug-banner" data-state="idle">
+            <span id="debugStatus" role="status">连接设备并切入调试模式后，将自动屏蔽遥控器键鼠输出。</span>
+            <span id="debugCheckProgress" class="note">已测按键：0 / 13</span>
+          </div>
+          <div class="debug-layout">
+            <section class="debug-card debug-remote-wrap" aria-label="遥控器按键与触控可视化">
+              <svg id="debugRemoteSvg" class="debug-remote-svg" viewBox="0 0 180 480" role="img" aria-label="Apple Siri Remote 按键测试视图">
+                <defs>
+                  <linearGradient id="remoteMetal" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#e2e8f0"/>
+                    <stop offset="50%" stop-color="#cbd5e1"/>
+                    <stop offset="100%" stop-color="#94a3b8"/>
+                  </linearGradient>
+                </defs>
+                <rect class="remote-body" x="22" y="10" width="136" height="460" rx="30"/>
+                <g class="remote-btn" data-btn="POWER" transform-origin="129 37">
+                  <circle class="btn-surface" cx="129" cy="37" r="11"/>
+                  <text x="129" y="40.5" font-size="9" font-weight="700" text-anchor="middle">⏻</text>
+                </g>
+                <circle class="remote-ring" cx="90" cy="126" r="56"/>
+                <g class="remote-btn remote-ring-btn" data-btn="UP" transform-origin="90 83">
+                  <path class="btn-surface" d="M 60 85 A 48 48 0 0 1 120 85 L 109 98 A 30 30 0 0 0 71 98 Z"/>
+                  <text x="90" y="85" font-size="9" font-weight="700" text-anchor="middle">▲</text>
+                </g>
+                <g class="remote-btn remote-ring-btn" data-btn="RIGHT" transform-origin="133 126">
+                  <path class="btn-surface" d="M 131 96 A 48 48 0 0 1 131 156 L 118 145 A 30 30 0 0 0 118 107 Z"/>
+                  <text x="133" y="129.5" font-size="9" font-weight="700" text-anchor="middle">▶</text>
+                </g>
+                <g class="remote-btn remote-ring-btn" data-btn="DOWN" transform-origin="90 169">
+                  <path class="btn-surface" d="M 120 167 A 48 48 0 0 1 60 167 L 71 154 A 30 30 0 0 0 109 154 Z"/>
+                  <text x="90" y="173" font-size="9" font-weight="700" text-anchor="middle">▼</text>
+                </g>
+                <g class="remote-btn remote-ring-btn" data-btn="LEFT" transform-origin="47 126">
+                  <path class="btn-surface" d="M 49 156 A 48 48 0 0 1 49 96 L 62 107 A 30 30 0 0 0 62 145 Z"/>
+                  <text x="47" y="129.5" font-size="9" font-weight="700" text-anchor="middle">◀</text>
+                </g>
+                <g class="remote-btn" data-btn="SELECT" transform-origin="90 126">
+                  <circle class="btn-surface remote-pad" cx="90" cy="126" r="32"/>
+                  <text x="90" y="129" font-size="8.5" font-weight="700" text-anchor="middle" opacity=".75">SELECT</text>
+                </g>
+                <g id="debugRemoteFingers"></g>
+                <g class="remote-btn" data-btn="BACK" transform-origin="60 220">
+                  <circle class="btn-surface" cx="60" cy="220" r="17"/>
+                  <text x="60" y="223.5" font-size="11" font-weight="700" text-anchor="middle">&lt;</text>
+                </g>
+                <g class="remote-btn" data-btn="TV" transform-origin="120 220">
+                  <circle class="btn-surface" cx="120" cy="220" r="17"/>
+                  <rect x="112" y="214" width="16" height="11" rx="2" fill="none" stroke="#e2e8f0" stroke-width="1.4" pointer-events="none"/>
+                </g>
+                <g class="remote-btn" data-btn="PLAY_PAUSE" transform-origin="60 272">
+                  <circle class="btn-surface" cx="60" cy="272" r="17"/>
+                  <text x="60" y="275.5" font-size="9.5" font-weight="700" text-anchor="middle">▶❚❚</text>
+                </g>
+                <g class="remote-btn" data-btn="MUTE" transform-origin="60 324">
+                  <circle class="btn-surface" cx="60" cy="324" r="17"/>
+                  <text x="60" y="328" font-size="10.5" font-weight="700" text-anchor="middle">🔇</text>
+                </g>
+                <g class="remote-btn" data-btn="VOL_UP" transform-origin="120 272">
+                  <path class="btn-surface" d="M 103 272 A 17 17 0 0 1 137 272 L 137 297 L 103 297 Z"/>
+                  <text x="120" y="282" font-size="15" font-weight="700" text-anchor="middle">+</text>
+                </g>
+                <g class="remote-btn" data-btn="VOL_DOWN" transform-origin="120 324">
+                  <path class="btn-surface" d="M 103 299 L 137 299 L 137 324 A 17 17 0 0 1 103 324 Z"/>
+                  <text x="120" y="321" font-size="15" font-weight="700" text-anchor="middle">−</text>
+                </g>
+                <g class="remote-btn" data-btn="SIRI" transform-origin="161 132">
+                  <rect class="btn-surface" x="154" y="102" width="12" height="62" rx="6"/>
+                  <text x="160" y="136" font-size="7.5" font-weight="700" text-anchor="middle" transform="rotate(-90 160 133)">SIRI</text>
+                </g>
+              </svg>
+              <div id="debugTouchSummary" class="note">触控板：等待触摸或按键</div>
+              <div id="debugButtonChips" class="debug-check-list"></div>
+              <div class="actions"><button id="debugResetChecks" type="button" class="secondary">重置打卡</button></div>
+            </section>
+            <div class="debug-stack">
+              <section class="debug-card">
+                <h3>麦克风检测（实时波形与录音重放）</h3>
+                <p class="note" style="margin:0 0 8px">按住遥控器右侧 <b>SIRI</b> 键说话即可看到音频波形。调试模式下不会触发语音快捷键。</p>
+                <canvas id="debugAudioCanvas" class="debug-audio-canvas"></canvas>
+                <div class="debug-row">
+                  <select id="debugMicSelect" aria-label="选择麦克风设备"><option value="">默认音频输入（开启后自动匹配 APRC）</option></select>
+                </div>
+                <div class="debug-row">
+                  <button id="debugMicToggle" type="button">开启麦克风</button>
+                  <button id="debugRecordToggle" type="button" class="secondary" disabled>开始录音</button>
+                  <button id="debugReplay" type="button" class="secondary" hidden>重放录音</button>
+                </div>
+                <div id="debugAudioStatus" class="note" style="margin-top:8px" role="status">麦克风未开启</div>
+                <audio id="debugAudioPlayback" controls hidden></audio>
+              </section>
+              <section class="debug-card">
+                <h3>状态灯（LED）色盘测试</h3>
+                <p class="note" style="margin:0 0 6px">默认白色，开启/关闭或拖动色盘均会顺滑渐变，退出调试模式自动恢复正常灯效。</p>
+                <div class="led-picker-row">
+                  <input id="debugLedColor" type="color" class="led-color-input" value="#ffffff" aria-label="LED 测试颜色">
+                  <div class="led-swatches" role="group" aria-label="快捷测试色">
+                    <button type="button" class="led-swatch" data-color="#ffffff" style="background:#ffffff" title="白色"></button>
+                    <button type="button" class="led-swatch" data-color="#ff0000" style="background:#ff0000" title="红色"></button>
+                    <button type="button" class="led-swatch" data-color="#00ff20" style="background:#00ff20" title="绿色"></button>
+                    <button type="button" class="led-swatch" data-color="#0040ff" style="background:#0040ff" title="蓝色"></button>
+                    <button type="button" class="led-swatch" data-color="#ffaa00" style="background:#ffaa00" title="琥珀"></button>
+                  </div>
+                  <button id="debugLedToggle" type="button" class="device" disabled>开启测试灯</button>
+                </div>
+                <div id="debugLedStatus" class="note" style="margin-top:8px" role="status">未开启测试灯</div>
+              </section>
+            </div>
+          </div>
+        </div>
       </section>
       <details class="card section"><summary>设备详情</summary>
         <div class="head"><h2>设备状态</h2></div>
@@ -1170,7 +1368,7 @@ const simpleButtonActions = [
       .map(([label,usage])=>[label,"hid.consumer.tap","usage",usage])
 ].map(([label,call,arg,value])=>({label,action:{call,args:{[arg]:value}}}));
 
-let advancedMode=false, simpleProfile=null;
+let editorMode="simple", advancedMode=false, simpleProfile=null;
 
 function sameProgramValue(a,b){
   if(a===b)return true;
@@ -1246,16 +1444,30 @@ function inspectSimpleProgram(program,manifest){
   return {program,mode,parameters,entries,buttons,actions,bindings};
 }
 
-function setProgramMode(advanced){
-  advancedMode=advanced;
-  $("showSimple").setAttribute("aria-pressed",String(!advanced));
-  $("showAdvanced").setAttribute("aria-pressed",String(advanced));
-  $("simpleEditor").hidden=advanced;
-  for(const id of ["advancedEditor","advancedOptions","advancedDiagnostics"])$(id).hidden=!advanced;
-  if(advanced){
+function setProgramMode(mode){
+  const next=mode==="debug"?"debug":(mode===true||mode==="advanced"?"advanced":"simple");
+  const leavingDebug=editorMode==="debug"&&next!=="debug";
+  const enteringDebug=editorMode!=="debug"&&next==="debug";
+  editorMode=next;
+  advancedMode=next==="advanced";
+  $("showSimple").setAttribute("aria-pressed",String(next==="simple"));
+  $("showAdvanced").setAttribute("aria-pressed",String(next==="advanced"));
+  $("showDebug").setAttribute("aria-pressed",String(next==="debug"));
+  $("simpleEditor").hidden=next!=="simple";
+  $("debugPanel").hidden=next!=="debug";
+  for(const id of ["advancedEditor","advancedOptions","advancedDiagnostics"])$(id).hidden=next!=="advanced";
+  $("upload").hidden=next==="debug";
+  $("read").hidden=next==="debug";
+  if(next==="advanced"){
     $("showAdvanced").setAttribute("data-recommended","false");
     updateEditorControls();
-  }else renderSimpleEditor();
+  }else if(next==="simple"){
+    renderSimpleEditor();
+  }else{
+    updateEditorControls();
+  }
+  if(leavingDebug)leaveDebugSession().catch(()=>{});
+  if(enteringDebug&&device&&!otaActive)enterDebugSession().catch(e=>setDebugStatus(e.message||String(e),true));
 }
 
 function updateEditorControls(){
@@ -1755,6 +1967,8 @@ function waitLine(match,timeout=4000){const queued=queuedLine(match);if(queued)r
 function dispatch(line){
   if(line.startsWith("TOUCH_DATA ")){receiveTouchData(line);return;}
   if(line.startsWith("OK TOUCH_STREAM_END ")){receiveTouchEnd(line);return;}
+  if(line.startsWith("INPUT_DATA ")){receiveDebugInputData(line);return;}
+  if(line.startsWith("OK INPUT_STREAM_END ")){receiveDebugInputEnd(line);return;}
   if(waiter&&(line.startsWith("ERR ")||waiter.match(line))){const w=waiter;waiter=null;clearTimeout(w.timer);w.resolve(line);return}
   inbox.push(line);if(inbox.length>128)inbox.splice(0,inbox.length-128);if(!line.startsWith("OK STATUS "))log(line);
 }
@@ -1892,6 +2106,13 @@ async function closeDevice(message="已断开",error=false){
   if(usbClosing)return;
   const target=device;
   const claimedInterface=interfaceNumber;
+  const shouldStopDebug=editorMode==="debug"&&!!target?.opened&&!otaActive;
+  teardownDebugLocal();
+  if(shouldStopDebug){
+    try{await command("DEBUG_LED OFF",l=>l.startsWith("OK DEBUG_LED "),1200)}catch(_){}
+    try{await command("INPUT_STREAM STOP",l=>l.startsWith("OK INPUT_STREAM_STOP "),1200)}catch(_){}
+    try{await command("DEBUG_MODE OFF",l=>l.startsWith("OK DEBUG_MODE "),1200)}catch(_){}
+  }
   usbClosing=!!target;
   readEpoch++;
   device=null;
@@ -2445,10 +2666,367 @@ async function refreshAll(){
   await doAction(async()=>{await refreshInfo();await refreshRuntime()},message=>{
     if(device===target)$("runtimeJson").textContent=message;
   });
+  if(device===target&&editorMode==="debug"&&!otaActive){
+    enterDebugSession().catch(e=>setDebugStatus(e.message||String(e),true));
+  }
 }
+const DEBUG_BUTTON_BITS=[
+  ["POWER",0x0010,"电源"],["UP",0x0200,"上"],["RIGHT",0x0400,"右"],["DOWN",0x0800,"下"],["LEFT",0x1000,"左"],
+  ["SELECT",0x0008,"中键"],["BACK",0x0040,"返回"],["TV",0x0001,"TV"],["PLAY_PAUSE",0x0100,"播放"],
+  ["VOL_UP",0x0002,"音量+"],["VOL_DOWN",0x0004,"音量-"],["MUTE",0x0080,"静音"],["SIRI",0x0020,"语音"]
+];
+const EVENT_BUTTON_RAW=0x0300, EVENT_TOUCH_RAW=0x040A, INPUT_RECORD_SIZE=48;
+let debugModeActive=false, debugInputActive=false, debugTouchBounds=null;
+let debugHeartbeatTimer=null, debugButtonMask=0, debugTestedButtons=new Set(), debugLatestTouch=null;
+let debugLedOn=false, debugLedTimer=null, debugLedLastSentAt=0;
+let debugAudioCtx=null, debugAnalyser=null, debugMicStream=null, debugAudioRaf=0, debugAudioStatusTimer=null;
+let debugRecorder=null, debugRecordedChunks=[], debugRecordedUrl=null, debugRecording=false;
+let debugSvgNodes=new Map();
+if(typeof document.querySelectorAll==="function"){
+  for(const node of document.querySelectorAll("#debugRemoteSvg [data-btn]")){
+    const name=node.getAttribute?.("data-btn");
+    if(name)debugSvgNodes.set(name,node);
+  }
+}
+function setDebugStatus(text,warn=false){
+  $("debugStatus").textContent=text;
+  $("debugBanner").setAttribute("data-state",warn?"warn":"idle");
+}
+function parseInputTouchBounds(line){
+  const fields=Object.fromEntries(line.split(" ").slice(2).map(x=>x.split("=")).filter(x=>x.length===2));
+  const bounds={xMin:Number(fields.x_min),xMax:Number(fields.x_max),yMin:Number(fields.y_min),yMax:Number(fields.y_max),yPositive:fields.y_positive};
+  if(!Number.isFinite(bounds.xMin)||!Number.isFinite(bounds.xMax)||bounds.xMax<=bounds.xMin||
+     !Number.isFinite(bounds.yMin)||!Number.isFinite(bounds.yMax)||bounds.yMax<=bounds.yMin||
+     (bounds.yPositive!=="up"&&bounds.yPositive!=="down")){
+    throw new Error("设备没有返回有效的触摸坐标范围");
+  }
+  return bounds;
+}
+function decodeInputData(line){
+  const match=/^INPUT_DATA session=[0-9a-fA-F]{8} first=\d+ count=(\d+) ([A-Za-z0-9+/=]+)$/.exec(line);
+  if(!match)throw new Error("无效 INPUT_DATA");
+  const raw=atob(match[2]),bytes=Uint8Array.from(raw,ch=>ch.charCodeAt(0)),count=Number(match[1]);
+  if(bytes.length!==count*INPUT_RECORD_SIZE)throw new Error("INPUT_DATA 长度不匹配");
+  const view=new DataView(bytes.buffer),records=[];
+  for(let i=0;i<count;i++){
+    const base=i*INPUT_RECORD_SIZE,event=view.getUint16(base+12,true),sequence=view.getUint32(base+8,true);
+    if(event===EVENT_BUTTON_RAW){
+      records.push({type:"button",sequence,raw:view.getUint16(base+16,true),pressed:view.getUint16(base+20,true),released:view.getUint16(base+22,true)});
+    }else if(event===EVENT_TOUCH_RAW){
+      const contacts=view.getUint8(base+21),fingers=[];
+      for(let slot=0;slot<Math.min(contacts,2);slot++){
+        const f=base+22+slot*12;
+        fingers.push({slot,x:view.getInt16(f,true),y:view.getInt16(f+2,true),pressure:view.getUint8(f+6),hover:!!view.getUint8(f+8),active:!!view.getUint8(f+10)});
+      }
+      records.push({type:"touch",sequence,remote_sequence:view.getUint16(base+16,true),contacts,fingers});
+    }
+  }
+  return records;
+}
+function renderDebugRemote(){
+  $("debugCheckProgress").textContent="已测按键："+debugTestedButtons.size+" / "+DEBUG_BUTTON_BITS.length;
+  const chips=[];
+  for(const [name,bit,label] of DEBUG_BUTTON_BITS){
+    const pressed=(debugButtonMask&bit)!==0;
+    const tested=debugTestedButtons.has(name);
+    const svgNode=debugSvgNodes.get(name);
+    if(svgNode){
+      svgNode.setAttribute("data-pressed",String(pressed));
+      svgNode.setAttribute("data-tested",String(tested));
+    }
+    const chip=document.createElement("span");
+    chip.className="debug-chip";
+    chip.textContent=(tested?"✓ ":"")+label;
+    chip.setAttribute("data-pressed",String(pressed));
+    chip.setAttribute("data-tested",String(tested));
+    chips.push(chip);
+  }
+  $("debugButtonChips").replaceChildren(...chips);
+  const fingerLayer=$("debugRemoteFingers");
+  if(typeof document.createElementNS==="function"&&fingerLayer?.replaceChildren){
+    const dots=[];
+    if(debugLatestTouch&&debugTouchBounds&&debugLatestTouch.fingers.length){
+      const spanX=debugTouchBounds.xMax-debugTouchBounds.xMin;
+      const spanY=debugTouchBounds.yMax-debugTouchBounds.yMin;
+      for(const finger of debugLatestTouch.fingers){
+        const nx=Math.max(0,Math.min(1,(finger.x-debugTouchBounds.xMin)/spanX));
+        const ny=Math.max(0,Math.min(1,(finger.y-debugTouchBounds.yMin)/spanY));
+        const uy=debugTouchBounds.yPositive==="up"?(1-ny):ny;
+        const cx=90+(nx-0.5)*76, cy=126+(uy-0.5)*76;
+        const dot=document.createElementNS("http://www.w3.org/2000/svg","circle");
+        dot.setAttribute("class","remote-touch-dot");
+        dot.setAttribute("cx",cx.toFixed(1));
+        dot.setAttribute("cy",cy.toFixed(1));
+        dot.setAttribute("r",String(Math.min(10,5+finger.pressure*0.05)));
+        dot.setAttribute("data-hover",String(!!finger.hover));
+        dots.push(dot);
+      }
+      const f0=debugLatestTouch.fingers[0];
+      $("debugTouchSummary").textContent="触控板："+debugLatestTouch.contacts+" 指 · x="+f0.x+" y="+f0.y+(f0.hover?" (悬停)":"");
+    }else if(debugButtonMask){
+      const active=DEBUG_BUTTON_BITS.filter(([,b])=>(debugButtonMask&b)!==0).map(([n])=>n);
+      $("debugTouchSummary").textContent="当前按下："+active.join(" + ");
+    }else{
+      $("debugTouchSummary").textContent="触控板：等待触摸或按键";
+    }
+    fingerLayer.replaceChildren(...dots);
+  }
+}
+function receiveDebugInputData(line){
+  if(editorMode!=="debug")return;
+  try{
+    for(const record of decodeInputData(line)){
+      if(record.type==="touch")debugLatestTouch=record;
+      else{
+        debugButtonMask=record.raw;
+        for(const [name,bit] of DEBUG_BUTTON_BITS){
+          if((record.raw&bit)!==0||(record.pressed&bit)!==0)debugTestedButtons.add(name);
+        }
+      }
+    }
+    renderDebugRemote();
+  }catch(e){
+    setDebugStatus("输入解码失败："+e.message,true);
+  }
+}
+function receiveDebugInputEnd(line){
+  debugInputActive=false;
+  if(editorMode==="debug"&&device&&!otaActive&&/reason=timeout\b/.test(line)){
+    setTimeout(()=>{if(editorMode==="debug"&&device&&!otaActive)startDebugInputStream().catch(()=>{});},0);
+  }
+}
+async function startDebugInputStream(){
+  if(!device||otaActive||debugInputActive)return;
+  const resp=await command("INPUT_STREAM START 300",l=>l.startsWith("OK INPUT_STREAM_START "));
+  debugTouchBounds=parseInputTouchBounds(resp);
+  debugInputActive=true;
+}
+function hexToRgb(hex){
+  const m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex||"");
+  return m?[parseInt(m[1],16),parseInt(m[2],16),parseInt(m[3],16)]:[255,255,255];
+}
+async function sendDebugLedState(on){
+  if(!device||otaActive)return;
+  if(!debugModeActive)throw new Error("请先确保已进入固件调试模式");
+  if(on){
+    const [r,g,b]=hexToRgb($("debugLedColor").value);
+    await command("DEBUG_LED ON "+r+" "+g+" "+b,l=>l.startsWith("OK DEBUG_LED "));
+    debugLedOn=true;
+    $("debugLedToggle").textContent="关闭测试灯";
+    $("debugLedStatus").textContent="测试灯已亮：rgb("+r+", "+g+", "+b+")（顺滑渐变）";
+  }else{
+    await command("DEBUG_LED OFF",l=>l.startsWith("OK DEBUG_LED "));
+    debugLedOn=false;
+    $("debugLedToggle").textContent="开启测试灯";
+    $("debugLedStatus").textContent="测试灯已顺滑关闭";
+  }
+}
+function scheduleDebugLedColor(){
+  if(!debugLedOn||!device||otaActive)return;
+  const now=Date.now(), elapsed=now-debugLedLastSentAt;
+  if(debugLedTimer)clearTimeout(debugLedTimer);
+  const run=()=>{
+    debugLedLastSentAt=Date.now();
+    sendDebugLedState(true).catch(e=>{$("debugLedStatus").textContent=e.message;});
+  };
+  if(elapsed>=60)run();
+  else debugLedTimer=setTimeout(run,60-elapsed);
+}
+async function enterDebugSession(){
+  if(!device||otaActive)return;
+  setDebugStatus("正在进入调试模式并屏蔽遥控器输出…");
+  try{
+    await command("DEBUG_MODE ON 60",l=>l.startsWith("OK DEBUG_MODE "));
+    debugModeActive=true;
+  }catch(e){
+    debugModeActive=false;
+    setDebugStatus(e.message==="unknown"?"当前固件尚未支持调试静音屏蔽，请先升级最新固件。":"进入调试模式失败："+e.message,true);
+    return;
+  }
+  await startDebugInputStream();
+  setDebugStatus("遥控器键鼠输出已屏蔽 · 按键、触控板与 SIRI 语音均已接管用于测试");
+  renderDebugRemote();
+  if(debugHeartbeatTimer)clearInterval(debugHeartbeatTimer);
+  debugHeartbeatTimer=setInterval(()=>{
+    if(editorMode==="debug"&&device?.opened&&!otaActive&&debugModeActive){
+      command("DEBUG_MODE ON 60",l=>l.startsWith("OK DEBUG_MODE "),2500).catch(()=>{});
+    }
+  },25000);
+}
+function teardownDebugLocal(){
+  if(debugHeartbeatTimer){clearInterval(debugHeartbeatTimer);debugHeartbeatTimer=null;}
+  if(debugLedTimer){clearTimeout(debugLedTimer);debugLedTimer=null;}
+  debugModeActive=false;
+  debugInputActive=false;
+  debugLedOn=false;
+  debugButtonMask=0;
+  debugLatestTouch=null;
+  $("debugLedToggle").textContent="开启测试灯";
+  $("debugLedStatus").textContent="未开启测试灯";
+  stopDebugMic();
+  renderDebugRemote();
+}
+async function leaveDebugSession(){
+  const hadDevice=!!device?.opened&&!otaActive;
+  const wasActive=debugModeActive||debugInputActive;
+  teardownDebugLocal();
+  if(!hadDevice||!wasActive)return;
+  try{await command("DEBUG_LED OFF",l=>l.startsWith("OK DEBUG_LED "),1500)}catch(_){}
+  try{await command("INPUT_STREAM STOP",l=>l.startsWith("OK INPUT_STREAM_STOP "),1500)}catch(_){}
+  try{await command("DEBUG_MODE OFF",l=>l.startsWith("OK DEBUG_MODE "),1500)}catch(_){}
+}
+async function populateDebugMics(preferApple=false){
+  if(!navigator.mediaDevices?.enumerateDevices)return;
+  const list=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audioinput");
+  const select=$("debugMicSelect"), prev=select.value;
+  select.replaceChildren();
+  const placeholder=document.createElement("option");
+  placeholder.value=""; placeholder.textContent=list.length?"自动 / 系统默认":"未检测到麦克风";
+  select.append(placeholder);
+  let matched="";
+  for(const d of list){
+    const opt=document.createElement("option");
+    opt.value=d.deviceId;
+    opt.textContent=d.label||"麦克风 "+d.deviceId.slice(0,6);
+    if(preferApple&&/apple\s*remote|aprc/i.test(opt.textContent))matched=d.deviceId;
+    select.append(opt);
+  }
+  if(preferApple&&matched&&!prev)select.value=matched;
+  else if(prev&&list.some(d=>d.deviceId===prev))select.value=prev;
+}
+function drawAudioWaveform(){
+  const canvas=$("debugAudioCanvas"), ctx=canvas.getContext?.("2d");
+  if(!ctx||!debugAnalyser)return;
+  const rect=canvas.getBoundingClientRect?.()||{width:320,height:108};
+  const dpr=typeof devicePixelRatio==="number"?devicePixelRatio:1;
+  const w=Math.max(1,Math.round(rect.width*dpr)), h=Math.max(1,Math.round(rect.height*dpr));
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+  const data=new Uint8Array(debugAnalyser.fftSize);
+  debugAnalyser.getByteTimeDomainData(data);
+  let peak=0;
+  ctx.fillStyle="#09111c";
+  ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle="#1e293b";
+  ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(0,h/2); ctx.lineTo(w,h/2); ctx.stroke();
+  ctx.strokeStyle="#38bdf8";
+  ctx.lineWidth=2*dpr;
+  ctx.beginPath();
+  for(let i=0;i<data.length;i++){
+    const v=(data[i]-128)/128;
+    peak=Math.max(peak,Math.abs(v));
+    const x=(i/(data.length-1))*w, y=h/2+v*(h*0.42);
+    if(i===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+  ctx.fillStyle=peak>0.12?"#4ade80":"#64748b";
+  ctx.fillRect(0,h-4*dpr,w*Math.min(1,peak*1.4),4*dpr);
+  debugAudioRaf=requestAnimationFrame(drawAudioWaveform);
+}
+async function startDebugMic(){
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error("当前浏览器不支持麦克风权限访问");
+  stopDebugMic();
+  await populateDebugMics(true);
+  const selected=$("debugMicSelect").value;
+  const audioConstraints={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
+  if(selected)audioConstraints.deviceId={exact:selected};
+  const stream=await navigator.mediaDevices.getUserMedia({audio:audioConstraints});
+  debugMicStream=stream;
+  await populateDebugMics(false);
+  const Ctx=window.AudioContext||window.webkitAudioContext;
+  debugAudioCtx=new Ctx();
+  const src=debugAudioCtx.createMediaStreamSource(stream);
+  debugAnalyser=debugAudioCtx.createAnalyser();
+  debugAnalyser.fftSize=1024;
+  src.connect(debugAnalyser);
+  $("debugMicToggle").textContent="关闭麦克风";
+  $("debugRecordToggle").disabled=false;
+  $("debugAudioStatus").textContent="麦克风已开启，按住遥控器侧面 SIRI 键说话…";
+  debugAudioRaf=requestAnimationFrame(drawAudioWaveform);
+  debugAudioStatusTimer=setInterval(()=>{
+    if(!device?.opened||otaActive||!debugMicStream)return;
+    command("STATUS",l=>l.startsWith("OK STATUS "),1500).then(line=>{
+      const s=JSON.parse(line.slice("OK STATUS ".length));
+      $("debugAudioStatus").textContent="麦流="+(s.mic?"开启":"待机")+" · 门控="+(s.gate?"收音中":"关闭")+
+        " · Opus="+s.opus+" 解码="+s.decoded+(s.audio_stalled?" · ⚠ USB音频异常停滞":"");
+    }).catch(()=>{});
+  },600);
+}
+function stopDebugMic(){
+  if(debugAudioRaf){cancelAnimationFrame(debugAudioRaf);debugAudioRaf=0;}
+  if(debugAudioStatusTimer){clearInterval(debugAudioStatusTimer);debugAudioStatusTimer=null;}
+  if(debugRecording&&debugRecorder&&debugRecorder.state!=="inactive"){try{debugRecorder.stop()}catch(_){}}
+  debugRecording=false;
+  $("debugRecordToggle").textContent="开始录音";
+  $("debugRecordToggle").disabled=true;
+  if(debugMicStream){for(const t of debugMicStream.getTracks())t.stop();debugMicStream=null;}
+  if(debugAudioCtx){debugAudioCtx.close().catch(()=>{});debugAudioCtx=null;}
+  debugAnalyser=null;
+  $("debugMicToggle").textContent="开启麦克风";
+  const canvas=$("debugAudioCanvas"), ctx=canvas?.getContext?.("2d");
+  if(ctx)ctx.clearRect(0,0,canvas.width,canvas.height);
+}
+function toggleDebugRecord(){
+  if(!debugMicStream)return;
+  if(debugRecording&&debugRecorder){
+    debugRecorder.stop();
+    debugRecording=false;
+    $("debugRecordToggle").textContent="开始录音";
+    return;
+  }
+  if(typeof MediaRecorder==="undefined")throw new Error("当前浏览器不支持 MediaRecorder 录音");
+  debugRecordedChunks=[];
+  const rec=new MediaRecorder(debugMicStream);
+  debugRecorder=rec;
+  rec.ondataavailable=e=>{if(e.data?.size>0)debugRecordedChunks.push(e.data);};
+  rec.onstop=()=>{
+    if(!debugRecordedChunks.length)return;
+    if(debugRecordedUrl&&typeof URL.revokeObjectURL==="function")URL.revokeObjectURL(debugRecordedUrl);
+    debugRecordedUrl=URL.createObjectURL(new Blob(debugRecordedChunks,{type:rec.mimeType||"audio/webm"}));
+    const player=$("debugAudioPlayback");
+    player.src=debugRecordedUrl;
+    player.hidden=false;
+    $("debugReplay").hidden=false;
+    $("debugAudioStatus").textContent="录音完成，可直接重放试听";
+  };
+  rec.start();
+  debugRecording=true;
+  $("debugRecordToggle").textContent="停止录音";
+  $("debugAudioStatus").textContent="正在录音…请按住遥控器 SIRI 键说话";
+}
+renderDebugRemote();
 $("connect").addEventListener("click",openDevice);$("disconnect").addEventListener("click",()=>closeDevice());
-$("showSimple").addEventListener("click",()=>{if(advancedMode)setProgramMode(false)});
+$("showSimple").addEventListener("click",()=>setProgramMode(false));
 $("showAdvanced").addEventListener("click",()=>setProgramMode(true));
+$("showDebug").addEventListener("click",()=>setProgramMode("debug"));
+$("debugResetChecks").addEventListener("click",()=>{debugTestedButtons.clear();renderDebugRemote();});
+$("debugMicToggle").addEventListener("click",()=>{
+  if(debugMicStream){stopDebugMic();$("debugAudioStatus").textContent="麦克风已关闭";return;}
+  startDebugMic().catch(e=>{$("debugAudioStatus").textContent=e.message;});
+});
+$("debugMicSelect").addEventListener("change",()=>{
+  if(debugMicStream)startDebugMic().catch(e=>{$("debugAudioStatus").textContent=e.message;});
+});
+$("debugRecordToggle").addEventListener("click",()=>{
+  try{toggleDebugRecord()}catch(e){$("debugAudioStatus").textContent=e.message;}
+});
+$("debugReplay").addEventListener("click",()=>{
+  const player=$("debugAudioPlayback");
+  if(!player.src)return;
+  player.currentTime=0;
+  player.play?.().catch(()=>{});
+});
+$("debugLedToggle").addEventListener("click",()=>doAction(()=>sendDebugLedState(!debugLedOn),m=>{$("debugLedStatus").textContent=m;}));
+$("debugLedColor").addEventListener("input",scheduleDebugLedColor);
+if(typeof document.querySelectorAll==="function"){
+  for(const sw of document.querySelectorAll(".led-swatch")){
+    sw.addEventListener("click",()=>{
+      const c=sw.getAttribute("data-color");
+      if(c)$("debugLedColor").value=c;
+      if(device&&!otaActive)doAction(()=>sendDebugLedState(true),m=>{$("debugLedStatus").textContent=m;});
+    });
+  }
+}
 $("simpleTemplate").addEventListener("click",()=>{
   if(!inspectSimpleProgram(simpleFactory,manifestCache)){
     setProgramNotice("此设备不支持该示例。请用高级模式编辑。",true);
