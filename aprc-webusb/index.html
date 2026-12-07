@@ -611,10 +611,6 @@ input[type=range].led-band-slider::-moz-range-thumb{
           <button id="refresh" class="secondary device" disabled>刷新设备状态</button>
         </div>
         <p id="bluetoothActionStatus" class="note" role="status"></p>
-        <details class="secondary-options"><summary>诊断摘要与日志</summary>
-          <div class="actions"><button id="diag" class="secondary device" disabled>读取诊断摘要</button><button id="logs" class="secondary device" disabled>读取最近日志</button></div>
-          <pre id="diagnostics" style="margin-top:12px">—</pre>
-        </details>
       </section>
       <details id="advancedDiagnostics" class="card section" hidden>
         <summary>结构化诊断</summary>
@@ -1883,7 +1879,7 @@ function setProgramNotice(text,error=false){
   $("programNote").textContent=text;
   $("programNote").style.color=error?"var(--danger)":"var(--muted)";
 }
-function log(text){$("diagnostics").textContent=text}
+function log(text){const el=$("diagnostics");if(el)el.textContent=text}
 function updateAiButtons(){$("copyAi").disabled=!device||otaActive||!manifestCache||activeProgramCache===null;$("copyAiError").hidden=!lastProgramError;$("copyAiError").disabled=$("copyAi").disabled||!lastProgramError}
 let bluetoothStatus=null, bluetoothAction=null, remoteStatusTimer=null, remoteStatusFailures=0, compactStatusSupported=null;
 
@@ -2653,9 +2649,6 @@ async function stopTouchCapture(){
   }
 }
 
-async function refreshDiag(){return command("DIAG_INFO",l=>l.startsWith("OK DIAG_INFO ")).then(line=>log(line))}
-async function refreshLogs(){return exclusive(async()=>{const rows=[];let line=await sendAndWait("LOGS",l=>l==="OK LOGS_END"||(!l.startsWith("OK ")&&!l.startsWith("ERR ")),3000);while(line!=="OK LOGS_END"){rows.push(line);line=await waitLine(l=>l==="OK LOGS_END"||(!l.startsWith("OK ")&&!l.startsWith("ERR ")),5000)}log(rows.join("\n")||"无日志")})}
-
 async function doAction(fn,reportError=message=>setProgramNotice(message,true)){
   try{await fn()}catch(error){
     const message=error.message.includes("ESP_ERR_NVS_NOT_ENOUGH_SPACE")?
@@ -3157,7 +3150,6 @@ $("pair").addEventListener("click",()=>runBluetoothAction("PAIR"));
 $("btReconnect").addEventListener("click",()=>runBluetoothAction("RECONNECT"));
 $("btDisconnect").addEventListener("click",()=>runBluetoothAction("DISCONNECT"));
 $("erase").addEventListener("click",()=>runBluetoothAction("ERASE_BONDS"));
-$("diag").addEventListener("click",()=>doAction(refreshDiag,log));$("logs").addEventListener("click",()=>doAction(refreshLogs,log));
 window.addEventListener("beforeunload",event=>{
   if(editorDirty){
     event.preventDefault();
