@@ -2801,7 +2801,7 @@ const EVENT_BUTTON_RAW=0x0300, EVENT_TOUCH_RAW=0x040A, INPUT_RECORD_SIZE=48;
 let debugModeActive=false, debugInputActive=false, debugTouchBounds=null;
 let debugHeartbeatTimer=null, debugButtonMask=0, debugTestedButtons=new Set(), debugLatestTouch=null;
 let debugLedOn=false, debugLedTimer=null, debugLedLastSentAt=0;
-let debugAudioCtx=null, debugAnalyser=null, debugMicStream=null, debugAudioRaf=0, debugAudioStatusTimer=null;
+let debugAudioCtx=null, debugAnalyser=null, debugMicStream=null, debugAudioRaf=0, debugAudioStatusTimer=null, debugMicEpoch=0;
 let debugRecorder=null, debugRecordedChunks=[], debugRecordedUrl=null, debugRecording=false;
 let debugSvgNodes=new Map();
 if(typeof document.querySelectorAll==="function"){
@@ -3069,48 +3069,98 @@ function drawAudioWaveform(){
   ctx.fillRect(0,h-4*dpr,w*Math.min(1,peak*1.4),4*dpr);
   debugAudioRaf=requestAnimationFrame(drawAudioWaveform);
 }
+function stopStreamTracks(stream){
+  if(!stream||typeof stream.getTracks!=="function")return;
+  for(const t of stream.getTracks())t.stop?.();
+}
+function debugMicMetaText(){
+  const track=debugMicStream?.getAudioTracks?.()?.[0];
+  const parts=[];
+  if(track?.label)parts.push(track.label);
+  if(debugAudioCtx&&debugAudioCtx.state&&debugAudioCtx.state!=="running")parts.push("⚠ 音频上下文已暂停");
+  if(track?.muted)parts.push("⚠ 输入已静音");
+  return parts.join(" · ");
+}
 async function startDebugMic(){
   if(!navigator.mediaDevices?.getUserMedia)throw new Error("当前浏览器不支持麦克风权限访问");
-  stopDebugMic();
+  await stopDebugMic();
+  const myEpoch=++debugMicEpoch;
   await populateDebugMics(true);
-  const selected=$("debugMicSelect").value;
-  const audioConstraints={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
-  if(selected)audioConstraints.deviceId={exact:selected};
-  const stream=await navigator.mediaDevices.getUserMedia({audio:audioConstraints});
-  debugMicStream=stream;
-  await populateDebugMics(false);
+  if(myEpoch!==debugMicEpoch)return;
+  let selected=$("debugMicSelect").value;
+  const baseConstraints={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
+  const constraints=selected?{...baseConstraints,deviceId:{exact:selected}}:baseConstraints;
+  let stream=await navigator.mediaDevices.getUserMedia({audio:constraints});
+  if(myEpoch!==debugMicEpoch){stopStreamTracks(stream);return;}
+  await populateDebugMics(true);
+  if(myEpoch!==debugMicEpoch){stopStreamTracks(stream);return;}
+  const preferred=$("debugMicSelect").value;
+  const activeId=stream?.getAudioTracks?.()?.[0]?.getSettings?.()?.deviceId;
+  if(!selected&&preferred&&preferred!==activeId){
+    try{
+      const nextStream=await navigator.mediaDevices.getUserMedia({audio:{...baseConstraints,deviceId:{exact:preferred}}});
+      if(myEpoch!==debugMicEpoch){stopStreamTracks(stream);stopStreamTracks(nextStream);return;}
+      stopStreamTracks(stream);
+      stream=nextStream;
+    }catch(_){}
+  }
   const Ctx=window.AudioContext||window.webkitAudioContext;
-  debugAudioCtx=new Ctx();
-  const src=debugAudioCtx.createMediaStreamSource(stream);
-  debugAnalyser=debugAudioCtx.createAnalyser();
+  if(!Ctx){stopStreamTracks(stream);throw new Error("当前浏览器不支持 AudioContext");}
+  const ctx=new Ctx();
+  if(ctx.state==="suspended"&&typeof ctx.resume==="function"){
+    await ctx.resume().catch(()=>{});
+  }
+  if(myEpoch!==debugMicEpoch){
+    stopStreamTracks(stream);
+    if(typeof ctx.close==="function")await ctx.close().catch(()=>{});
+    return;
+  }
+  debugMicStream=stream;
+  debugAudioCtx=ctx;
+  const src=ctx.createMediaStreamSource(stream);
+  debugAnalyser=ctx.createAnalyser();
   debugAnalyser.fftSize=1024;
   src.connect(debugAnalyser);
+  const track=stream?.getAudioTracks?.()?.[0];
+  track?.addEventListener?.("ended",()=>{
+    if(myEpoch!==debugMicEpoch||debugMicStream!==stream)return;
+    stopDebugMic();
+    $("debugAudioStatus").textContent="麦克风输入已中断，请重新开启。";
+  });
   $("debugMicToggle").textContent="关闭麦克风";
   $("debugRecordToggle").disabled=false;
-  $("debugAudioStatus").textContent="麦克风已开启，按住遥控器侧面 SIRI 键说话…";
+  const meta=debugMicMetaText();
+  $("debugAudioStatus").textContent="麦克风已开启"+(meta?"（"+meta+"）":"")+"，按住遥控器侧面 SIRI 键说话…";
   debugAudioRaf=requestAnimationFrame(drawAudioWaveform);
   debugAudioStatusTimer=setInterval(()=>{
-    if(!device?.opened||otaActive||!debugMicStream)return;
+    if(!device?.opened||otaActive||!debugMicStream||myEpoch!==debugMicEpoch)return;
     command("STATUS",l=>l.startsWith("OK STATUS "),1500).then(line=>{
+      if(myEpoch!==debugMicEpoch||!debugMicStream)return;
       const s=JSON.parse(line.slice("OK STATUS ".length));
+      const extra=debugMicMetaText();
       $("debugAudioStatus").textContent="麦流="+(s.mic?"开启":"待机")+" · 门控="+(s.gate?"收音中":"关闭")+
-        " · Opus="+s.opus+" 解码="+s.decoded+(s.audio_stalled?" · ⚠ USB音频异常停滞":"");
+        " · Opus="+s.opus+" 解码="+s.decoded+(s.audio_stalled?" · ⚠ USB音频异常停滞":"")+
+        (extra?" · "+extra:"");
     }).catch(()=>{});
   },600);
 }
 function stopDebugMic(){
+  debugMicEpoch++;
   if(debugAudioRaf){cancelAnimationFrame(debugAudioRaf);debugAudioRaf=0;}
   if(debugAudioStatusTimer){clearInterval(debugAudioStatusTimer);debugAudioStatusTimer=null;}
   if(debugRecording&&debugRecorder&&debugRecorder.state!=="inactive"){try{debugRecorder.stop()}catch(_){}}
   debugRecording=false;
   $("debugRecordToggle").textContent="开始录音";
   $("debugRecordToggle").disabled=true;
-  if(debugMicStream){for(const t of debugMicStream.getTracks())t.stop();debugMicStream=null;}
-  if(debugAudioCtx){debugAudioCtx.close().catch(()=>{});debugAudioCtx=null;}
+  if(debugMicStream){stopStreamTracks(debugMicStream);debugMicStream=null;}
+  const closingCtx=debugAudioCtx;
+  debugAudioCtx=null;
   debugAnalyser=null;
   $("debugMicToggle").textContent="开启麦克风";
   const canvas=$("debugAudioCanvas"), ctx=canvas?.getContext?.("2d");
   if(ctx)ctx.clearRect(0,0,canvas.width,canvas.height);
+  if(closingCtx&&typeof closingCtx.close==="function")return closingCtx.close().catch(()=>{});
+  return Promise.resolve();
 }
 function toggleDebugRecord(){
   if(!debugMicStream)return;
