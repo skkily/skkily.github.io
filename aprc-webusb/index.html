@@ -368,23 +368,43 @@ details[open]>summary{margin-bottom:11px}
 .debug-card select{flex:1;min-width:160px;min-height:36px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;font-size:.84rem}
 .debug-card audio{width:100%;margin-top:9px;height:36px}
 .led-picker-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px}
-input[type=color].led-color-input{
-  width:46px;
-  height:36px;
-  padding:2px;
-  border:1px solid var(--line);
-  border-radius:9px;
-  background:var(--panel);
-  cursor:pointer;
-}
-.led-swatches{display:flex;gap:7px;align-items:center}
-.led-swatch{
+.led-preview{
   width:24px;
   height:24px;
-  padding:0;
+  flex-shrink:0;
   border-radius:999px;
-  border:2px solid color-mix(in srgb,var(--ink) 25%,transparent);
-  box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);
+  border:2px solid color-mix(in srgb,var(--ink) 28%,transparent);
+  background:#ffffff;
+  box-shadow:0 0 0 1px rgba(0,0,0,.08);
+}
+input[type=range].led-band-slider{
+  -webkit-appearance:none;
+  appearance:none;
+  flex:1;
+  min-width:150px;
+  height:18px;
+  border-radius:999px;
+  border:1px solid var(--line);
+  background:linear-gradient(to right,#ffffff 0%,#ffffff 4%,#ff0000 4.3%,#ffff00 20.2%,#00ff00 36.2%,#00ffff 52.2%,#0000ff 68.1%,#ff00ff 84.1%,#ff0000 100%);
+  cursor:pointer;
+}
+input[type=range].led-band-slider::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  appearance:none;
+  width:20px;
+  height:20px;
+  border-radius:999px;
+  background:#fff;
+  border:2px solid #0f172a;
+  box-shadow:0 1px 4px rgba(0,0,0,.35);
+}
+input[type=range].led-band-slider::-moz-range-thumb{
+  width:20px;
+  height:20px;
+  border-radius:999px;
+  background:#fff;
+  border:2px solid #0f172a;
+  box-shadow:0 1px 4px rgba(0,0,0,.35);
 }
 </style>
 </head>
@@ -562,17 +582,11 @@ input[type=color].led-color-input{
                 <audio id="debugAudioPlayback" controls hidden></audio>
               </section>
               <section class="debug-card">
-                <h3>状态灯（LED）色盘测试</h3>
-                <p class="note" style="margin:0 0 6px">默认白色，开启/关闭或拖动色盘均会顺滑渐变，退出调试模式自动恢复正常灯效。</p>
+                <h3>状态灯（LED）色带测试</h3>
+                <p class="note" style="margin:0 0 6px">默认白色，开启后顺滑亮灭闪烁；拖动下方颜色带实时切换颜色，退出调试模式自动恢复正常灯效。</p>
                 <div class="led-picker-row">
-                  <input id="debugLedColor" type="color" class="led-color-input" value="#ffffff" aria-label="LED 测试颜色">
-                  <div class="led-swatches" role="group" aria-label="快捷测试色">
-                    <button type="button" class="led-swatch" data-color="#ffffff" style="background:#ffffff" title="白色"></button>
-                    <button type="button" class="led-swatch" data-color="#ff0000" style="background:#ff0000" title="红色"></button>
-                    <button type="button" class="led-swatch" data-color="#00ff20" style="background:#00ff20" title="绿色"></button>
-                    <button type="button" class="led-swatch" data-color="#0040ff" style="background:#0040ff" title="蓝色"></button>
-                    <button type="button" class="led-swatch" data-color="#ffaa00" style="background:#ffaa00" title="琥珀"></button>
-                  </div>
+                  <span id="debugLedPreview" class="led-preview" aria-hidden="true"></span>
+                  <input id="debugLedSlider" type="range" class="led-band-slider" min="0" max="375" value="0" aria-label="LED 颜色选择带">
                   <button id="debugLedToggle" type="button" class="device" disabled>开启测试灯</button>
                 </div>
                 <div id="debugLedStatus" class="note" style="margin-top:8px" role="status">未开启测试灯</div>
@@ -1893,7 +1907,7 @@ function updateBluetoothControls(){
 
 const bluetoothActions={
   PAIR:{
-    pending:"正在配对。请按住遥控器 MENU + 音量加。",
+    pending:"正在配对。请同时按住遥控器 <（返回）+ 音量+。",
     complete:"遥控器已配对并连接。",
     done:status=>!!status.ready
   },
@@ -2752,7 +2766,10 @@ function renderDebugRemote(){
         const nx=Math.max(0,Math.min(1,(finger.x-debugTouchBounds.xMin)/spanX));
         const ny=Math.max(0,Math.min(1,(finger.y-debugTouchBounds.yMin)/spanY));
         const uy=debugTouchBounds.yPositive==="up"?(1-ny):ny;
-        const cx=90+(nx-0.5)*76, cy=126+(uy-0.5)*76;
+        let dx=(nx-0.5)*112, dy=(uy-0.5)*112;
+        const dist=Math.hypot(dx,dy);
+        if(dist>53){const k=53/dist; dx*=k; dy*=k;}
+        const cx=90+dx, cy=126+dy;
         const dot=document.createElementNS("http://www.w3.org/2000/svg","circle");
         dot.setAttribute("class","remote-touch-dot");
         dot.setAttribute("cx",cx.toFixed(1));
@@ -2784,7 +2801,9 @@ function receiveDebugInputData(line){
         }
       }
     }
-    renderDebugRemote();
+    if(!$("debugLedSlider").value)$("debugLedSlider").value="0";
+updateDebugLedPreview();
+renderDebugRemote();
   }catch(e){
     setDebugStatus("输入解码失败："+e.message,true);
   }
@@ -2801,19 +2820,33 @@ async function startDebugInputStream(){
   debugTouchBounds=parseInputTouchBounds(resp);
   debugInputActive=true;
 }
-function hexToRgb(hex){
-  const m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex||"");
-  return m?[parseInt(m[1],16),parseInt(m[2],16),parseInt(m[3],16)]:[255,255,255];
+function debugSliderToRgb(raw){
+  const v=Number(raw);
+  if(!Number.isFinite(v)||v<=15)return [255,255,255];
+  const h=((v-16)%360+360)%360, c=1, x=1-Math.abs((h/60)%2-1);
+  let r=0,g=0,b=0;
+  if(h<60){r=c;g=x;}
+  else if(h<120){r=x;g=c;}
+  else if(h<180){g=c;b=x;}
+  else if(h<240){g=x;b=c;}
+  else if(h<300){r=x;b=c;}
+  else{r=c;b=x;}
+  return [Math.round(r*255),Math.round(g*255),Math.round(b*255)];
+}
+function updateDebugLedPreview(){
+  const [r,g,b]=debugSliderToRgb($("debugLedSlider").value);
+  $("debugLedPreview").style.background="rgb("+r+","+g+","+b+")";
+  return [r,g,b];
 }
 async function sendDebugLedState(on){
   if(!device||otaActive)return;
   if(!debugModeActive)throw new Error("请先确保已进入固件调试模式");
   if(on){
-    const [r,g,b]=hexToRgb($("debugLedColor").value);
+    const [r,g,b]=updateDebugLedPreview();
     await command("DEBUG_LED ON "+r+" "+g+" "+b,l=>l.startsWith("OK DEBUG_LED "));
     debugLedOn=true;
     $("debugLedToggle").textContent="关闭测试灯";
-    $("debugLedStatus").textContent="测试灯已亮：rgb("+r+", "+g+", "+b+")（顺滑渐变）";
+    $("debugLedStatus").textContent="测试灯顺滑亮灭闪烁中：rgb("+r+", "+g+", "+b+")";
   }else{
     await command("DEBUG_LED OFF",l=>l.startsWith("OK DEBUG_LED "));
     debugLedOn=false;
@@ -2822,6 +2855,7 @@ async function sendDebugLedState(on){
   }
 }
 function scheduleDebugLedColor(){
+  updateDebugLedPreview();
   if(!debugLedOn||!device||otaActive)return;
   const now=Date.now(), elapsed=now-debugLedLastSentAt;
   if(debugLedTimer)clearTimeout(debugLedTimer);
@@ -2845,7 +2879,9 @@ async function enterDebugSession(){
   }
   await startDebugInputStream();
   setDebugStatus("遥控器键鼠输出已屏蔽 · 按键、触控板与 SIRI 语音均已接管用于测试");
-  renderDebugRemote();
+  if(!$("debugLedSlider").value)$("debugLedSlider").value="0";
+updateDebugLedPreview();
+renderDebugRemote();
   if(debugHeartbeatTimer)clearInterval(debugHeartbeatTimer);
   debugHeartbeatTimer=setInterval(()=>{
     if(editorMode==="debug"&&device?.opened&&!otaActive&&debugModeActive){
@@ -2864,7 +2900,9 @@ function teardownDebugLocal(){
   $("debugLedToggle").textContent="开启测试灯";
   $("debugLedStatus").textContent="未开启测试灯";
   stopDebugMic();
-  renderDebugRemote();
+  if(!$("debugLedSlider").value)$("debugLedSlider").value="0";
+updateDebugLedPreview();
+renderDebugRemote();
 }
 async function leaveDebugSession(){
   const hadDevice=!!device?.opened&&!otaActive;
@@ -2994,12 +3032,16 @@ function toggleDebugRecord(){
   $("debugRecordToggle").textContent="停止录音";
   $("debugAudioStatus").textContent="正在录音…请按住遥控器 SIRI 键说话";
 }
+if(!$("debugLedSlider").value)$("debugLedSlider").value="0";
+updateDebugLedPreview();
 renderDebugRemote();
 $("connect").addEventListener("click",openDevice);$("disconnect").addEventListener("click",()=>closeDevice());
 $("showSimple").addEventListener("click",()=>setProgramMode(false));
 $("showAdvanced").addEventListener("click",()=>setProgramMode(true));
 $("showDebug").addEventListener("click",()=>setProgramMode("debug"));
-$("debugResetChecks").addEventListener("click",()=>{debugTestedButtons.clear();renderDebugRemote();});
+$("debugResetChecks").addEventListener("click",()=>{debugTestedButtons.clear();if(!$("debugLedSlider").value)$("debugLedSlider").value="0";
+updateDebugLedPreview();
+renderDebugRemote();});
 $("debugMicToggle").addEventListener("click",()=>{
   if(debugMicStream){stopDebugMic();$("debugAudioStatus").textContent="麦克风已关闭";return;}
   startDebugMic().catch(e=>{$("debugAudioStatus").textContent=e.message;});
@@ -3017,16 +3059,7 @@ $("debugReplay").addEventListener("click",()=>{
   player.play?.().catch(()=>{});
 });
 $("debugLedToggle").addEventListener("click",()=>doAction(()=>sendDebugLedState(!debugLedOn),m=>{$("debugLedStatus").textContent=m;}));
-$("debugLedColor").addEventListener("input",scheduleDebugLedColor);
-if(typeof document.querySelectorAll==="function"){
-  for(const sw of document.querySelectorAll(".led-swatch")){
-    sw.addEventListener("click",()=>{
-      const c=sw.getAttribute("data-color");
-      if(c)$("debugLedColor").value=c;
-      if(device&&!otaActive)doAction(()=>sendDebugLedState(true),m=>{$("debugLedStatus").textContent=m;});
-    });
-  }
-}
+$("debugLedSlider").addEventListener("input",scheduleDebugLedColor);
 $("simpleTemplate").addEventListener("click",()=>{
   if(!inspectSimpleProgram(simpleFactory,manifestCache)){
     setProgramNotice("此设备不支持该示例。请用高级模式编辑。",true);
