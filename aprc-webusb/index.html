@@ -646,11 +646,6 @@ input[type=range].led-band-slider::-moz-range-thumb{
           </div>
         </div>
       </section>
-      <details class="card section"><summary>设备详情</summary>
-        <div class="head"><h2>设备状态</h2></div>
-        <pre id="statusJson">—</pre>
-        <details class="secondary-options"><summary>运行参数与 NVS 用量</summary><pre id="runtimeJson">—</pre></details>
-      </details>
     </div>
 
     <aside class="stack">
@@ -663,18 +658,6 @@ input[type=range].led-band-slider::-moz-range-thumb{
         </div>
         <p id="bluetoothActionStatus" class="note" role="status"></p>
       </section>
-      <details id="advancedDiagnostics" class="card section" hidden>
-        <summary>结构化诊断</summary>
-        <div class="actions"><button id="exportDiag" class="secondary" disabled>导出诊断 JSONL</button><button id="clearDiag" class="danger" disabled>清空诊断</button></div>
-        <p id="diagnosticStatus" class="note" role="status"></p>
-        <div class="actions">
-          <label>触摸录制时长（秒） <input id="touchSeconds" type="number" min="1" max="300" value="30" disabled></label>
-          <button id="startTouch" class="secondary" disabled>开始录制</button>
-          <button id="stopTouch" class="secondary" disabled>停止并下载</button>
-          <button id="downloadTouch" class="secondary" hidden>下载最近录制</button>
-        </div>
-        <p id="touchStatus" class="note" role="status"></p>
-      </details>
       <section class="card section"><div class="head"><h2>固件更新</h2></div>
         <p class="note">设备版本 <b id="currentFirmwareVersion">—</b></p>
         <input type="file" id="firmwareFile" aria-label="选择固件文件" accept=".bin,.enc,application/octet-stream" disabled>
@@ -685,11 +668,22 @@ input[type=range].led-band-slider::-moz-range-thumb{
         <div class="ota-progress-row"><progress id="otaProgress" aria-label="固件更新进度" max="100" value="0" hidden></progress><span id="otaProgressText" class="note"></span></div>
         <div id="otaStatus" class="note help" role="status"></div>
       </section>
-      <section class="card section"><div class="head"><h2>问题诊断</h2></div>
-        <p class="note" style="margin:0 0 10px">遇到连接、按键或声音异常时，可一键导出完整诊断包用于排查。</p>
-        <div class="actions"><button id="exportDiagUser" class="secondary" disabled>导出诊断包</button></div>
-        <p id="diagUserStatus" class="note help" role="status"></p>
-        <p id="wearSummary" class="note" hidden></p>
+      <section class="card section" aria-labelledby="troubleshootingTitle">
+        <div class="head"><h2 id="troubleshootingTitle">故障排查</h2></div>
+        <div class="actions">
+          <button id="exportDiag" class="secondary" disabled>下载诊断报告</button>
+          <button id="clearDiag" class="danger" hidden disabled>清空诊断记录</button>
+        </div>
+        <p id="diagnosticStatus" class="note help" role="status"></p>
+        <div id="advancedDiagnostics" class="secondary-options" hidden>
+          <div class="actions">
+            <label>触控板录制时长（秒） <input id="touchSeconds" type="number" min="1" max="300" value="30" disabled></label>
+            <button id="startTouch" class="secondary" disabled>录制触控板</button>
+            <button id="stopTouch" class="secondary" disabled>停止并下载</button>
+            <button id="downloadTouch" class="secondary" hidden>下载上次录制</button>
+          </div>
+          <p id="touchStatus" class="note help" role="status"></p>
+        </div>
       </section>
     </aside>
   </main>
@@ -1601,7 +1595,7 @@ function setProgramMode(mode){
   $("showDebug").setAttribute("aria-pressed",String(next==="debug"));
   $("simpleEditor").hidden=next!=="simple";
   $("debugPanel").hidden=next!=="debug";
-  for(const id of ["advancedEditor","advancedOptions","advancedDiagnostics"])$(id).hidden=next!=="advanced";
+  for(const id of ["advancedEditor","advancedOptions","advancedDiagnostics","clearDiag"])$(id).hidden=next!=="advanced";
   $("upload").hidden=next==="debug";
   $("read").hidden=next==="debug";
   if(next==="advanced"){
@@ -2284,9 +2278,7 @@ async function closeDevice(message="已断开",error=false){
   wearInfoCache=null;
   bluetoothAction=null;
   $("bluetoothActionStatus").textContent="";
-  $("diagUserStatus").textContent="";
-  $("wearSummary").textContent="";
-  $("wearSummary").hidden=true;
+  setDiagStatusMessage("");
   hideWriteAuthPrompt();
   clearTimeout(remoteStatusTimer);
   remoteStatusTimer=null;
@@ -2294,8 +2286,6 @@ async function closeDevice(message="已断开",error=false){
   compactStatusSupported=null;
   $("currentFirmwareVersion").textContent="—";
   renderRemoteSummary();
-  $("statusJson").textContent="—";
-  $("runtimeJson").textContent="—";
   finishTouchCapture("USB 已断开");
   manifestCache=null;
   activeProgramCache=null;
@@ -2329,7 +2319,7 @@ const deviceErrorMessages=new Map([
   ["busy","蓝牙正在连接或已有操作进行中。"],
   ["no saved remote","没有可重新连接的遥控器。请先配对。"],
   ["link control unavailable","蓝牙尚未就绪。请稍后重试。"],
-  ["logs disabled","当前固件不支持读取最近日志。可以导出结构化诊断。"],
+  ["logs disabled","当前固件不支持读取最近日志。可以下载诊断报告。"],
   ["busy audio","麦克风正在使用。请结束录音后再试。"],
   ["busy stream","正在录制触摸数据。请结束录制后再试。"],
   ["busy export","正在导出诊断。请稍后重试。"],
@@ -2544,28 +2534,21 @@ function renderRemoteSummary(status){
   if(batteryValue.textContent!==batteryText)batteryValue.textContent=batteryText;
 }
 
-async function refreshStatus(includeDetails=true){
+async function refreshStatus(fullStatus=true){
   const target=device;
-  const useCompact=!includeDetails&&compactStatusSupported!==false;
+  const useCompact=!fullStatus&&compactStatusSupported!==false;
   const line=await command(useCompact?"STATUS LINK":"STATUS",
     l=>l.startsWith("OK STATUS ")||(useCompact&&l.startsWith("OK STATUS_LINK ")));
   if(device!==target)return;
   const compact=line.startsWith("OK STATUS_LINK ");
   if(useCompact)compactStatusSupported=compact;
-  const json=line.slice(compact?"OK STATUS_LINK ".length:"OK STATUS ".length);
-  try{
-    const status=JSON.parse(json);
-    remoteStatusFailures=0;
-    if(includeDetails)$("statusJson").textContent=JSON.stringify(status,null,2);
-    bluetoothStatus=status;
-    lastStatusCache=status;
-    renderRemoteSummary(status);
-    updateBluetoothControls();
-    return status;
-  }catch(e){
-    if(includeDetails)$("statusJson").textContent=json;
-    throw e;
-  }
+  const status=JSON.parse(line.slice(compact?"OK STATUS_LINK ".length:"OK STATUS ".length));
+  remoteStatusFailures=0;
+  bluetoothStatus=status;
+  if(!compact)lastStatusCache=status;
+  renderRemoteSummary(status);
+  updateBluetoothControls();
+  return status;
 }
 
 function scheduleRemoteStatusRefresh(target){
@@ -2599,7 +2582,7 @@ if(line==="OK PROGRAM_RUNTIME_END")break;
 if(line.startsWith("OK PROGRAM_RUNTIME_PARAMETER "))result.parameters.push(JSON.parse(line.slice("OK PROGRAM_RUNTIME_PARAMETER ".length)));
 else if(line.startsWith("OK PROGRAM_RUNTIME_STATE "))result.states.push(JSON.parse(line.slice("OK PROGRAM_RUNTIME_STATE ".length)));
 else console.warn("忽略未知运行状态记录",line);}
-runtimeSnapshot=result;$("runtimeJson").textContent=JSON.stringify(result,null,2);return result;
+runtimeSnapshot=result;return result;
 })}
 function prettyJsonOrRaw(raw){try{return JSON.stringify(JSON.parse(raw),null,2)}catch(_){return raw}}
 function buildAiContext(manifest,error,activeSource,compat=null){
@@ -2674,20 +2657,12 @@ let diagnosticBusy=false, touchCapture=null, lastTouchDownload=null;
 
 function setDiagStatusMessage(text){
   $("diagnosticStatus").textContent=text;
-  $("diagUserStatus").textContent=text;
-}
-function renderWearSummary(){
-  const el=$("wearSummary");
-  if(!wearInfoCache){el.textContent="";el.hidden=true;return;}
-  el.textContent="Flash 写入统计：OTA 擦除 "+(wearInfoCache.ota_erases??0)+" 次 · 配置保存 "+(wearInfoCache.program_saves??0)+" 次 · 拦截异常 OTA "+(wearInfoCache.ota_blocked_pre_erase??0)+" 次";
-  el.hidden=false;
 }
 async function refreshWearInfo(){
   if(!device)return null;
   try{
     const line=await command("WEAR_INFO",l=>l.startsWith("OK WEAR_INFO "),2000);
     wearInfoCache=JSON.parse(line.slice("OK WEAR_INFO ".length));
-    renderWearSummary();
     return wearInfoCache;
   }catch(_){
     return null;
@@ -2775,7 +2750,7 @@ async function ensureWriteAuth(actionLabel){
 function updateDiagnosticControls(){
   const available=!!device&&!otaActive;
   const idle=available&&!diagnosticBusy&&!touchCapture;
-  for(const id of ["exportDiag","exportDiagUser","clearDiag","startTouch","touchSeconds"])$(id).disabled=!idle;
+  for(const id of ["exportDiag","clearDiag","startTouch","touchSeconds"])$(id).disabled=!idle;
   for(const id of ["firmwareFile","otaUpload"])$(id).disabled=!idle||!!bluetoothAction;
   $("stopTouch").disabled=!available||!touchCapture?.started||touchCapture.stopping;
   $("downloadTouch").hidden=!lastTouchDownload;
@@ -2825,7 +2800,7 @@ function currentDiagnosticSnapshot(){
 
 async function exportDiagnostics(){
   await exclusive(async()=>{
-    setDiagStatusMessage("正在导出诊断…");
+    setDiagStatusMessage("正在生成诊断报告…");
     let firstPage=null;
     let firstCursor;
     let snapshotEnd;
@@ -2860,15 +2835,17 @@ async function exportDiagnostics(){
     const filename=APRCDiagCodec.filenameForExport(result.metadata.boot_id,new Date(result.metadata.captured_at_host));
     downloadJsonl(filename,APRCDiagCodec.recordsToJsonl(result.records,result.metadata,result.gaps));
     setDiagStatusMessage(result.complete?
-      "已下载诊断记录："+result.records.length+" 条":
-      "已下载 "+result.records.length+" 条。导出不完整："+result.error.message);
+      "已下载诊断报告，含 "+result.records.length+" 条记录。":
+      "已下载部分诊断报告，含 "+result.records.length+" 条记录。"+result.error.message);
   });
 }
 
 async function exportDiagnosticBundle(){
-  await refreshStatus(true).catch(()=>{});
-  await refreshWearInfo().catch(()=>{});
+  setDiagStatusMessage("正在生成诊断报告…");
+  await refreshStatus().catch(()=>{});
   await refreshInfo().catch(()=>{});
+  await refreshRuntime().catch(()=>{});
+  await refreshWearInfo();
   await exportDiagnostics();
 }
 
@@ -3014,7 +2991,7 @@ async function stopTouchCapture(){
 async function doAction(fn,reportError=message=>setProgramNotice(message,true)){
   try{await fn()}catch(error){
     const message=error.message.includes("ESP_ERR_NVS_NOT_ENOUGH_SPACE")?
-      "设备保存空间不足。请缩减配置，或在设备详情中查看存储用量。":error.message;
+      "设备保存空间不足。请缩减配置后重试。":error.message;
     reportError(message);
   }
 }
@@ -3032,11 +3009,9 @@ async function refreshAll(){
     if(device===target)setProgramNotice("无法读取配置。请点击「读取配置」重试。",true);
   });
   if(device!==target)return;
-  await doAction(async()=>{await refreshInfo();await refreshRuntime();await refreshCompatibilityFallback(target)},message=>{
-    if(device===target)$("runtimeJson").textContent=message;
+  await doAction(async()=>{await refreshInfo();await refreshCompatibilityFallback(target)},message=>{
+    if(device===target)setProgramNotice(message,true);
   });
-  if(device!==target)return;
-  await refreshWearInfo();
   if(device===target&&editorMode==="debug"&&!otaActive){
     enterDebugSession().catch(e=>setDebugStatus(e.message||String(e),true));
   }
@@ -3493,8 +3468,6 @@ $("upload").addEventListener("click",()=>doAction(()=>trackProgramAction(async()
   await ensureWriteAuth("保存并应用配置");
   await uploadProgram();
   await refreshInfo();
-  await refreshRuntime();
-  await refreshWearInfo();
 })));
 $("factory").addEventListener("click",()=>{
   const warning="立即恢复默认配置？"+(editorDirty?" 当前未保存的草稿也将被替换。":"");
@@ -3507,8 +3480,6 @@ $("factory").addEventListener("click",()=>{
     renderCompatBanner();
     await readProgram(expectedSource,true);
     await refreshInfo();
-    await refreshRuntime();
-    await refreshWearInfo();
   });
 });
 $("source").addEventListener("input",()=>{
@@ -3534,7 +3505,6 @@ $("factoryDraft").addEventListener("click",()=>{
 $("refresh").addEventListener("click",()=>doAction(async()=>{
   await refreshStatus();
   await refreshInfo();
-  await refreshRuntime();
   await refreshCompatibilityFallback(device);
 },message=>{$("bluetoothActionStatus").textContent=message;}));
 $("copyAi").addEventListener("click",()=>doAction(()=>copyAiContext(false)));$("copyAiError").addEventListener("click",()=>doAction(()=>copyAiContext(true)));
@@ -3549,7 +3519,6 @@ $("loadCompatDraft").addEventListener("click",()=>{
   setEditorSource(prettyJsonOrRaw(compatFallback.source),true,"已载入升级前的旧配置，可修正冲突或复制给 AI 修复后保存。");
 });
 $("exportDiag").addEventListener("click",()=>runDiagnosticAction(exportDiagnosticBundle));
-$("exportDiagUser").addEventListener("click",()=>runDiagnosticAction(exportDiagnosticBundle));
 $("clearDiag").addEventListener("click",()=>runDiagnosticAction(clearDiagnostics));
 $("startTouch").addEventListener("click",startTouchCapture);
 $("stopTouch").addEventListener("click",stopTouchCapture);
