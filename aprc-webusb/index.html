@@ -168,6 +168,23 @@ button.danger:hover:not(:disabled){background:var(--danger-soft);filter:none}
 .mono-id{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.02em}
 .lock-icon{display:inline-flex;align-items:center;color:var(--muted)}
 .lock-icon[hidden]{display:none}
+.write-auth-banner{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px 14px;
+  margin:0 0 16px;
+  padding:12px 16px;
+  border:1px solid color-mix(in srgb,var(--warn) 45%,var(--line));
+  border-radius:14px;
+  background:var(--warn-soft);
+  color:var(--ink);
+  box-shadow:var(--shadow);
+}
+.write-auth-banner[hidden]{display:none}
+.write-auth-banner strong{display:block;font-size:.94rem;color:var(--warn)}
+.write-auth-banner .note{margin:3px 0 0;color:var(--ink)}
 .json-meta{
   display:flex;
   flex-wrap:wrap;
@@ -445,6 +462,14 @@ input[type=range].led-band-slider::-moz-range-thumb{
     <span id="deviceLockBadge" class="lock-icon" hidden aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="7.2" width="9.6" height="6.8" rx="1.6"/><path d="M5.2 7.2V5a2.8 2.8 0 0 1 5.6 0v2.2"/></svg></span>
   </div>
 
+  <div id="writeAuthBanner" class="write-auth-banner" role="alert" hidden>
+    <div>
+      <strong id="writeAuthTitle">请在遥控器上按住电源键 2 秒确认操作</strong>
+      <p id="writeAuthHint" class="note">等待确认中（指示灯快闪期间暂停控制电脑）…</p>
+    </div>
+    <button id="writeAuthCancel" type="button" class="secondary">取消确认</button>
+  </div>
+
   <main class="grid">
     <div class="stack">
       <section class="card section configuration"><div class="head"><h2>遥控器配置</h2></div>
@@ -660,6 +685,12 @@ input[type=range].led-band-slider::-moz-range-thumb{
         <div class="ota-progress-row"><progress id="otaProgress" aria-label="固件更新进度" max="100" value="0" hidden></progress><span id="otaProgressText" class="note"></span></div>
         <div id="otaStatus" class="note help" role="status"></div>
       </section>
+      <section class="card section"><div class="head"><h2>问题诊断</h2></div>
+        <p class="note" style="margin:0 0 10px">遇到连接、按键或声音异常时，可一键导出完整诊断包用于排查。</p>
+        <div class="actions"><button id="exportDiagUser" class="secondary" disabled>导出诊断包</button></div>
+        <p id="diagUserStatus" class="note help" role="status"></p>
+        <p id="wearSummary" class="note" hidden></p>
+      </section>
     </aside>
   </main>
 </div>
@@ -695,6 +726,8 @@ input[type=range].led-band-slider::-moz-range-thumb{
     0x0002: "STARTUP_OK",
     0x0003: "STARTUP_FAILED",
     0x0004: "LOW_MEMORY",
+    0x0005: "FLASH_WEAR",
+    0x0006: "WRITE_AUTH",
     0x0100: "SCAN_STARTED",
     0x0101: "SCAN_STOPPED",
     0x0102: "SCAN_FOUND",
@@ -870,14 +903,88 @@ input[type=range].led-band-slider::-moz-range-thumb{
     };
   }
 
+  const RESET_REASON_NAMES = Object.freeze({
+    0: "UNKNOWN",
+    1: "POWERON",
+    2: "EXT",
+    3: "SW",
+    4: "PANIC",
+    5: "INT_WDT",
+    6: "TASK_WDT",
+    7: "WDT",
+    8: "DEEPSLEEP",
+    9: "BROWNOUT",
+    10: "SDIO",
+    11: "USB",
+    12: "JTAG",
+    13: "EFUSE",
+    14: "PWR_GLITCH",
+    15: "CPU_LOCKUP",
+  });
+
+  const WEAR_KIND_NAMES = Object.freeze({
+    1: "boot_summary",
+    2: "ota_erase",
+    3: "ota_blocked_pre_erase",
+    4: "program_save",
+    5: "led_save",
+    6: "bond_erase",
+  });
+
+  const WEAR_BLOCK_REASONS = Object.freeze({
+    0: "none",
+    1: "plain_rejected",
+    2: "header_or_key",
+    3: "rollback",
+    4: "backoff",
+  });
+
+  const AUTH_EVENT_NAMES = Object.freeze({
+    1: "request",
+    2: "granted",
+    3: "timeout",
+    4: "cancelled",
+    5: "denied",
+    6: "locked",
+  });
+
+  const AUTH_REASON_NAMES = Object.freeze({
+    0: "none",
+    1: "no_remote",
+    2: "ble_disconnect",
+    3: "usb_reset",
+    4: "manual",
+    5: "hold_met",
+    6: "session_expired",
+  });
+
   function decodePayload(record, out) {
     const view = new DataView(record.payload.buffer, record.payload.byteOffset,
-                               record.payload.byteLength);
+                              record.payload.byteLength);
     switch (record.event_id) {
       case 0x0001:
         out.reset_reason = readU32(view, 0);
+        out.reset_reason_name = RESET_REASON_NAMES[out.reset_reason] || "OTHER";
         out.free_heap = readU32(view, 4);
         out.minimum_free_heap = readU32(view, 8);
+        break;
+      case 0x0005:
+        out.wear_kind = WEAR_KIND_NAMES[record.payload[0]] || "unknown";
+        out.wear_reason = WEAR_BLOCK_REASONS[record.payload[1]] || "unknown";
+        out.delta_bytes = readU32(view, 4);
+        out.ota_erases = readU32(view, 8);
+        out.ota_kib_erased = readU32(view, 12);
+        out.program_saves = readU32(view, 16);
+        out.led_saves = readU32(view, 20);
+        out.bond_erases = readU32(view, 24);
+        out.blocked_pre_erase = readU32(view, 28);
+        break;
+      case 0x0006:
+        out.auth_event = AUTH_EVENT_NAMES[record.payload[0]] || "unknown";
+        out.auth_reason = AUTH_REASON_NAMES[record.payload[1]] || "unknown";
+        out.remaining_ms = readU32(view, 4);
+        out.denied_count = readU32(view, 8);
+        out.granted_count = readU32(view, 12);
         break;
       case 0x0300:
         out.raw_mask = readU16(view, 0);
@@ -1010,6 +1117,9 @@ input[type=range].led-band-slider::-moz-range-thumb{
       meta.boot_timestamp_us = source.boot_timestamp_us !== undefined
         ? String(source.boot_timestamp_us)
         : list[0].timestamp_us.toString();
+    }
+    if (source.device_snapshot !== undefined && source.device_snapshot !== null) {
+      meta.device_snapshot = source.device_snapshot;
     }
     const lines = [JSON.stringify(meta)];
     for (const record of list) {
@@ -1360,7 +1470,7 @@ const starter={schema:"aprc.program/1",initial_mode:"Default",state:{},macros:{}
 let device=null,interfaceNumber=null,epOut=null,readEpoch=0,commandChain=Promise.resolve();
 let usbConnecting=false,usbClosing=false,programActionBusy=false;
 let manifestCache=null,activeProgramCache=null,programInfo=null,lastProgramError=null,compatFallback=null,editorDirty=false;
-let runtimeSnapshot=null;
+let runtimeSnapshot=null,wearInfoCache=null,lastStatusCache=null,writeAuthSession=null;
 let otaActive=false,otaCancelable=false,otaCancelRequested=false;
 let inbox=[],waiter=null;const encoder=new TextEncoder();
 const $=id=>document.getElementById(id);const deviceButtons=[...document.querySelectorAll(".device")];
@@ -2170,8 +2280,14 @@ async function closeDevice(message="已断开",error=false){
   interfaceNumber=null;
   epOut=null;
   bluetoothStatus=null;
+  lastStatusCache=null;
+  wearInfoCache=null;
   bluetoothAction=null;
   $("bluetoothActionStatus").textContent="";
+  $("diagUserStatus").textContent="";
+  $("wearSummary").textContent="";
+  $("wearSummary").hidden=true;
+  hideWriteAuthPrompt();
   clearTimeout(remoteStatusTimer);
   remoteStatusTimer=null;
   remoteStatusFailures=0;
@@ -2224,11 +2340,19 @@ const deviceErrorMessages=new Map([
   ["OTA_TIMEOUT","固件传输超时。请检查 USB 连接后重试。"],
   ["OTA_ENCRYPTION_REQUIRED","当前设备仅允许上传加密后的 .enc 固件包。"],
   ["OTA_DECRYPT","加密固件解密或完整性校验失败，请确认文件未损坏且密钥匹配。"],
-  ["OTA_CRYPTO","当前设备固件未启用加密 OTA 解密支持。"]
+  ["OTA_CRYPTO","当前设备固件未启用加密 OTA 解密支持。"],
+  ["OTA_HEADER","固件头无效或与本设备项目不匹配，已拒绝擦写 Flash。"],
+  ["OTA_ROLLBACK","检测到旧版本安全基线，已阻止降级刷写以保护安全边界。"],
+  ["AUTH_REQUIRED","需要通过遥控器按住电源键 2 秒确认此操作。"],
+  ["AUTH_NO_REMOTE","请先连接已配对的遥控器，再按住遥控器电源键 2 秒确认。"]
 ]);
 function errorText(line){
   if(!line.startsWith("ERR "))return line;
   const code=line.slice(4);
+  if(code.startsWith("OTA_BACKOFF ")){
+    const secs=code.slice("OTA_BACKOFF ".length).trim();
+    return "连续失败触发防磨损冷却，请等待 "+secs+" 秒后重试。";
+  }
   return deviceErrorMessages.get(code)??code;
 }
 const OTA_CHUNK=16384;let crcTable=null;
@@ -2434,6 +2558,7 @@ async function refreshStatus(includeDetails=true){
     remoteStatusFailures=0;
     if(includeDetails)$("statusJson").textContent=JSON.stringify(status,null,2);
     bluetoothStatus=status;
+    lastStatusCache=status;
     renderRemoteSummary(status);
     updateBluetoothControls();
     return status;
@@ -2547,10 +2672,110 @@ async function copyAiContext(includeError=false,compat=null){
 async function trackProgramAction(fn){try{const value=await fn();lastProgramError=null;updateAiButtons();return value}catch(e){lastProgramError={message:e.message,source:$("source").value};updateAiButtons();throw e}}
 let diagnosticBusy=false, touchCapture=null, lastTouchDownload=null;
 
+function setDiagStatusMessage(text){
+  $("diagnosticStatus").textContent=text;
+  $("diagUserStatus").textContent=text;
+}
+function renderWearSummary(){
+  const el=$("wearSummary");
+  if(!wearInfoCache){el.textContent="";el.hidden=true;return;}
+  el.textContent="Flash 写入统计：OTA 擦除 "+(wearInfoCache.ota_erases??0)+" 次 · 配置保存 "+(wearInfoCache.program_saves??0)+" 次 · 拦截异常 OTA "+(wearInfoCache.ota_blocked_pre_erase??0)+" 次";
+  el.hidden=false;
+}
+async function refreshWearInfo(){
+  if(!device)return null;
+  try{
+    const line=await command("WEAR_INFO",l=>l.startsWith("OK WEAR_INFO "),2000);
+    wearInfoCache=JSON.parse(line.slice("OK WEAR_INFO ".length));
+    renderWearSummary();
+    return wearInfoCache;
+  }catch(_){
+    return null;
+  }
+}
+function parseAuthStatusLine(line){
+  if(typeof line!=="string"||!line.startsWith("OK AUTH_STATUS "))throw new Error("无效的 AUTH_STATUS 响应");
+  const fields=Object.create(null);
+  for(const tok of line.slice("OK AUTH_STATUS ".length).trim().split(/\s+/)){
+    const eq=tok.indexOf("=");
+    if(eq>0)fields[tok.slice(0,eq)]=tok.slice(eq+1);
+  }
+  return {
+    state:fields.state||"locked",
+    remote_ready:fields.remote_ready==="1",
+    power_down:fields.power_down==="1",
+    pending_ms:Number(fields.pending_ms||0),
+    hold_ms:Number(fields.hold_ms||0),
+    session_ms:Number(fields.session_ms||0),
+    window_ms:Number(fields.window_ms||5000),
+    hold_target_ms:Number(fields.hold_target_ms||2000)
+  };
+}
+function hideWriteAuthPrompt(){
+  if(writeAuthSession)writeAuthSession.cancelled=true;
+  writeAuthSession=null;
+  $("writeAuthBanner").hidden=true;
+}
+function updateWriteAuthPrompt(actionLabel,st){
+  $("writeAuthTitle").textContent="需要确认「"+actionLabel+"」：请按住遥控器电源键 2 秒";
+  if(st?.power_down){
+    const held=(st.hold_ms/1000).toFixed(1), target=(st.hold_target_ms/1000).toFixed(1);
+    $("writeAuthHint").textContent="检测到电源键按住中（"+held+" / "+target+" 秒）… 指示灯快闪期间暂停控制电脑。";
+  }else{
+    const rem=Math.max(0,Math.ceil((st?.pending_ms??5000)/1000));
+    $("writeAuthHint").textContent="请在 "+rem+" 秒内按住遥控器电源键不放（指示灯快闪期间暂停控制电脑）…";
+  }
+  $("writeAuthBanner").hidden=false;
+}
+async function ensureWriteAuth(actionLabel){
+  if(!device)return true;
+  if(writeAuthSession)throw new Error("已有物理确认请求正在等待遥控器确认");
+  let initialLine;
+  try{
+    initialLine=await command("AUTH_STATUS",l=>l.startsWith("OK AUTH_STATUS "),2500);
+  }catch(err){
+    if(err.message==="unknown")return true;
+    throw err;
+  }
+  const initial=parseAuthStatusLine(initialLine);
+  if(initial.state==="granted")return true;
+  if(!initial.remote_ready)throw new Error("请先连接已配对的遥控器，再按住遥控器电源键 2 秒确认此操作。");
+
+  const session={cancelled:false};
+  writeAuthSession=session;
+  try{
+    const reqLine=await command("AUTH_REQUEST",l=>l.startsWith("OK AUTH_PENDING "),2500);
+    const mWin=/\bwindow_ms=(\d+)/.exec(reqLine);
+    const mHold=/\bhold_ms=(\d+)/.exec(reqLine);
+    let current={
+      state:"pending",remote_ready:true,power_down:false,
+      pending_ms:mWin?Number(mWin[1]):5000,
+      hold_ms:0,hold_target_ms:mHold?Number(mHold[1]):2000
+    };
+    updateWriteAuthPrompt(actionLabel,current);
+    const deadline=Date.now()+(current.window_ms||5000)+4000;
+    while(!session.cancelled&&device&&Date.now()<deadline){
+      await new Promise(resolve=>setTimeout(resolve,150));
+      if(session.cancelled||!device)break;
+      const line=await command("AUTH_STATUS",l=>l.startsWith("OK AUTH_STATUS "),2500);
+      current=parseAuthStatusLine(line);
+      if(current.state==="granted")return true;
+      if(current.state==="locked")throw new Error(session.cancelled?"已取消物理确认。":"物理确认超时或已中断，请重试。");
+      updateWriteAuthPrompt(actionLabel,current);
+    }
+    throw new Error(session.cancelled?"已取消物理确认。":"物理确认超时，请重试。");
+  }finally{
+    if(writeAuthSession===session){
+      writeAuthSession=null;
+      $("writeAuthBanner").hidden=true;
+    }
+  }
+}
+
 function updateDiagnosticControls(){
   const available=!!device&&!otaActive;
   const idle=available&&!diagnosticBusy&&!touchCapture;
-  for(const id of ["exportDiag","clearDiag","startTouch","touchSeconds"])$(id).disabled=!idle;
+  for(const id of ["exportDiag","exportDiagUser","clearDiag","startTouch","touchSeconds"])$(id).disabled=!idle;
   for(const id of ["firmwareFile","otaUpload"])$(id).disabled=!idle||!!bluetoothAction;
   $("stopTouch").disabled=!available||!touchCapture?.started||touchCapture.stopping;
   $("downloadTouch").hidden=!lastTouchDownload;
@@ -2585,9 +2810,22 @@ async function readDiagnosticPage(boot,start,count){
   throw new Error("诊断分页缺少结束记录");
 }
 
+function currentDiagnosticSnapshot(){
+  const snapshot={
+    serial_number:device&&typeof device.serialNumber==="string"?device.serialNumber:null,
+    manifest_meta:manifestCache?.meta||null,
+    program_info:programInfo||null,
+    runtime_meta:runtimeSnapshot?.meta||null,
+    status:lastStatusCache||null,
+    flash_wear:wearInfoCache||null,
+    user_agent:typeof navigator!=="undefined"&&typeof navigator.userAgent==="string"?navigator.userAgent:null
+  };
+  return Object.values(snapshot).some(v=>v!==null)?snapshot:null;
+}
+
 async function exportDiagnostics(){
   await exclusive(async()=>{
-    $("diagnosticStatus").textContent="正在导出诊断…";
+    setDiagStatusMessage("正在导出诊断…");
     let firstPage=null;
     let firstCursor;
     let snapshotEnd;
@@ -2615,20 +2853,29 @@ async function exportDiagnostics(){
       },
       timeoutMs:15000,
       firmwareVersion:manifestCache?.meta?.firmware_version??"",
-      onProgress:(_cursor,_end,count)=>{$("diagnosticStatus").textContent="已读取 "+count+" 条诊断记录";}
+      onProgress:(_cursor,_end,count)=>{setDiagStatusMessage("已读取 "+count+" 条诊断记录");}
     });
+    const deviceSnapshot=currentDiagnosticSnapshot();
+    if(deviceSnapshot)result.metadata.device_snapshot=deviceSnapshot;
     const filename=APRCDiagCodec.filenameForExport(result.metadata.boot_id,new Date(result.metadata.captured_at_host));
     downloadJsonl(filename,APRCDiagCodec.recordsToJsonl(result.records,result.metadata,result.gaps));
-    $("diagnosticStatus").textContent=result.complete?
+    setDiagStatusMessage(result.complete?
       "已下载诊断记录："+result.records.length+" 条":
-      "已下载 "+result.records.length+" 条。导出不完整："+result.error.message;
+      "已下载 "+result.records.length+" 条。导出不完整："+result.error.message);
   });
+}
+
+async function exportDiagnosticBundle(){
+  await refreshStatus(true).catch(()=>{});
+  await refreshWearInfo().catch(()=>{});
+  await refreshInfo().catch(()=>{});
+  await exportDiagnostics();
 }
 
 async function clearDiagnostics(){
   if(!window.confirm("清空设备上的诊断记录？"))return;
   await command("DIAG_CLEAR",line=>line.startsWith("OK DIAG_CLEAR "));
-  $("diagnosticStatus").textContent="已清空设备诊断记录。";
+  setDiagStatusMessage("已清空设备诊断记录。");
 }
 
 async function runDiagnosticAction(action){
@@ -2636,7 +2883,7 @@ async function runDiagnosticAction(action){
   diagnosticBusy=true;
   updateDiagnosticControls();
   try{await action()}
-  catch(error){$("diagnosticStatus").textContent=error.message;}
+  catch(error){setDiagStatusMessage(error.message);}
   finally{diagnosticBusy=false;updateDiagnosticControls();}
 }
 
@@ -2788,6 +3035,8 @@ async function refreshAll(){
   await doAction(async()=>{await refreshInfo();await refreshRuntime();await refreshCompatibilityFallback(target)},message=>{
     if(device===target)$("runtimeJson").textContent=message;
   });
+  if(device!==target)return;
+  await refreshWearInfo();
   if(device===target&&editorMode==="debug"&&!otaActive){
     enterDebugSession().catch(e=>setDebugStatus(e.message||String(e),true));
   }
@@ -2976,8 +3225,9 @@ function scheduleDebugLedColor(){
 }
 async function enterDebugSession(){
   if(!device||otaActive)return;
-  setDebugStatus("正在进入调试模式并屏蔽遥控器输出…");
   try{
+    await ensureWriteAuth("进入调试模式");
+    setDebugStatus("正在进入调试模式并屏蔽遥控器输出…");
     await command("DEBUG_MODE ON 60",l=>l.startsWith("OK DEBUG_MODE "));
     debugModeActive=true;
   }catch(e){
@@ -3234,23 +3484,32 @@ $("read").addEventListener("click",()=>{
     await readProgram(expectedSource);
   });
 });
+$("writeAuthCancel").addEventListener("click",()=>{
+  if(writeAuthSession)writeAuthSession.cancelled=true;
+  $("writeAuthBanner").hidden=true;
+  if(device)command("AUTH_CANCEL",l=>l.startsWith("OK AUTH_"),1500).catch(()=>{});
+});
 $("upload").addEventListener("click",()=>doAction(()=>trackProgramAction(async()=>{
   if(!advancedMode)checkSimpleSave();
+  await ensureWriteAuth("保存并应用配置");
   await uploadProgram();
   await refreshInfo();
   await refreshRuntime();
+  await refreshWearInfo();
 })));
 $("factory").addEventListener("click",()=>{
   const warning="立即恢复默认配置？"+(editorDirty?" 当前未保存的草稿也将被替换。":"");
   if(!window.confirm(warning))return;
   const expectedSource=$("source").value;
   return doAction(async()=>{
+    await ensureWriteAuth("恢复默认配置");
     await command("PROGRAM_FACTORY",l=>l.startsWith("OK PROGRAM_ACTIVATED"),10000);
     compatFallback=null;
     renderCompatBanner();
     await readProgram(expectedSource,true);
     await refreshInfo();
     await refreshRuntime();
+    await refreshWearInfo();
   });
 });
 $("source").addEventListener("input",()=>{
@@ -3290,9 +3549,16 @@ $("loadCompatDraft").addEventListener("click",()=>{
   setProgramMode(true);
   setEditorSource(prettyJsonOrRaw(compatFallback.source),true,"已载入升级前的旧配置，可修正冲突或复制给 AI 修复后保存。");
 });
-$("exportDiag").addEventListener("click",()=>runDiagnosticAction(exportDiagnostics));
-$("clearDiag").addEventListener("click",()=>runDiagnosticAction(clearDiagnostics));
-$("startTouch").addEventListener("click",startTouchCapture);
+$("exportDiag").addEventListener("click",()=>runDiagnosticAction(exportDiagnosticBundle));
+$("exportDiagUser").addEventListener("click",()=>runDiagnosticAction(exportDiagnosticBundle));
+$("clearDiag").addEventListener("click",()=>runDiagnosticAction(async()=>{
+  await ensureWriteAuth("清空诊断记录");
+  await clearDiagnostics();
+}));
+$("startTouch").addEventListener("click",()=>doAction(async()=>{
+  await ensureWriteAuth("录制触摸数据");
+  await startTouchCapture();
+},message=>setDiagStatusMessage(message)));
 $("stopTouch").addEventListener("click",stopTouchCapture);
 $("downloadTouch").addEventListener("click",saveTouchCapture);
 async function startFirmwareUpdate(){
