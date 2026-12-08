@@ -1,0 +1,68 @@
+APRC 遥控器适配器 · 配置指南
+
+项目源码和说明
+https://github.com/skkily/aprc_adapter
+
+配置器
+https://skkily.github.io/aprc-webusb/
+
+版本变化和迁移说明
+https://skkily.github.io/aprc-webusb/ai/changelog.txt
+
+设备是什么
+
+APRC 用 ESP32-S3 将第三代 Apple TV Remote（Siri Remote A2854）接到电脑上。遥控器通过蓝牙连接适配器，适配器通过 USB 向电脑提供键盘、鼠标、媒体控制和麦克风。常用 USB 功能可以使用 macOS、Windows 和 Linux 提供的类驱动。用网页更改配置时，请在桌面版 Chrome 或 Edge 中通过 WebUSB 连接适配器。
+
+触控板可以移动指针，整块触控板物理按下对应 SELECT，四个方向键有各自的名称。遥控器还带返回、电视、播放／暂停、音量、静音、电源和侧面的 SIRI 键。精确的按键名、支持的事件和功能由设备的 PROGRAM_MANIFEST 提供。
+
+配置模式
+
+- 简单模式用于常用的单模式设置，包括基本按键映射、触控板和边缘滚动。复杂的设备配置会在连接后打开高级模式。
+- 高级模式用于编辑完整的 Program JSON，可以复制设备的 Manifest、配置和运行快照给 AI。配置器保存时会由设备校验 JSON，再保存并启用。
+- 配置当前设备时以随提示词附带的 Manifest 为准。结合设备生效配置和运行快照区分初始值与当前值。以下是示例，导入完整示例会替换当前 Program。只想添加其中一项时，应把相关绑定合并进现有配置。
+
+示例 · 媒体键、Windows 听写和两种模式
+
+这个完整示例适用于 Manifest 同时列出 button.tap、mode.activate、hid.consumer.tap、hid.keyboard.tap 和音频采集动作的固件。短按 POWER 在 Desktop 和 Media 之间切换。在 Desktop 模式按住 SIRI 开始采集并发送 Windows 常用的 Win+H 听写快捷键，松开结束采集。Windows 的听写功能和麦克风输入需要在主机上可用。Media 模式的播放键控制播放和暂停。
+
+```json
+{
+  "schema": "aprc.program/1",
+  "initial_mode": "Desktop",
+  "state": {},
+  "macros": {},
+  "modes": {
+    "Desktop": {
+      "bindings": [
+        {
+          "on": {"event": "button.tap", "button": "POWER"},
+          "do": [{"call": "mode.activate", "args": {"mode": "Media"}}]
+        },
+        {
+          "on": {"event": "button.press", "button": "SIRI"},
+          "do": [
+            {"call": "audio.capture.open"},
+            {"call": "hid.keyboard.tap", "args": {"key": "H", "modifier": "LGUI"}}
+          ]
+        },
+        {
+          "on": {"event": "button.release", "button": "SIRI"},
+          "do": [{"call": "audio.capture.close"}]
+        }
+      ]
+    },
+    "Media": {
+      "bindings": [
+        {
+          "on": {"event": "button.tap", "button": "POWER"},
+          "do": [{"call": "mode.activate", "args": {"mode": "Desktop"}}]
+        },
+        {
+          "on": {"event": "button.press", "button": "PLAY_PAUSE"},
+          "do": [{"call": "hid.consumer.tap", "args": {"usage": "PLAY_PAUSE"}}]
+        }
+      ]
+    }
+  }
+}
+```
