@@ -480,7 +480,7 @@ input[type=range].led-band-slider::-moz-range-thumb{
               <button id="showAdvanced" type="button" class="secondary" aria-pressed="false">高级模式 · JSON</button>
               <button id="showDebug" type="button" class="secondary" aria-pressed="false">调试模式</button>
             </div>
-            <div class="actions"><button id="upload" class="device" disabled>保存并应用</button><button id="read" class="secondary device" disabled>读取配置</button></div>
+            <div id="simpleConfigActions" class="actions"><button id="upload" class="device" disabled>保存并应用</button><button id="read" class="secondary device" disabled>读取配置</button></div>
           </div>
           <div id="programNote" class="note program-note" role="status"></div>
           <div id="compatBanner" class="compat-banner" role="alert" hidden>
@@ -513,10 +513,9 @@ input[type=range].led-band-slider::-moz-range-thumb{
           <button id="simpleTemplate" class="secondary" type="button" hidden disabled>新建简单配置草稿</button>
         </div>
         <div id="advancedEditor" hidden>
-        <div class="actions advanced-actions">
+        <div id="advancedConfigActions" class="actions advanced-actions">
           <button id="copyAi" type="button" class="secondary device" disabled>复制AI提示词</button>
           <a id="deepSeek" class="secondary" href="https://chat.deepseek.com/" target="_blank" rel="noopener noreferrer">DeepSeek</a>
-          <button id="formatJson" type="button" class="secondary">格式化 JSON</button>
           <button id="locateJsonError" type="button" class="secondary" hidden>定位错误</button>
           <button id="clearDraft" type="button" class="secondary" aria-controls="source">清空草稿</button>
           <button id="copyAiError" type="button" class="secondary" hidden disabled>复制AI提示词和错误</button>
@@ -527,7 +526,7 @@ input[type=range].led-band-slider::-moz-range-thumb{
             <span id="jsonStatus" class="json-badge" data-state="ok">JSON 有效</span>
             <span id="jsonSummary" class="note"></span>
           </div>
-          <span id="jsonBytes" class="note json-bytes"></span>
+          <span id="jsonBytes" class="note json-bytes" hidden></span>
         </div>
         <textarea id="source" spellcheck="false">{
   "schema": "aprc.program/1",
@@ -537,10 +536,8 @@ input[type=range].led-band-slider::-moz-range-thumb{
   "modes": {"Default": {"bindings": []}}
 }</textarea>
         <div id="jsonHint" class="note json-hint" role="status"></div>
+        <div class="actions secondary-options"><button id="factory" class="danger device" disabled>恢复默认配置</button></div>
         </div>
-        <details id="advancedOptions" class="secondary-options" hidden><summary>示例与重置</summary>
-          <div class="actions"><button id="factoryDraft" class="secondary">载入空白示例</button><button id="factory" class="danger device" disabled>恢复默认配置</button></div>
-        </details>
         <div id="debugPanel" hidden>
           <div id="debugBanner" class="debug-banner" data-state="idle">
             <span id="debugStatus" role="status">连接设备并切入调试模式后，将自动屏蔽遥控器键鼠输出。</span>
@@ -1460,7 +1457,6 @@ input[type=range].led-band-slider::-moz-range-thumb{
 <script>
 "use strict";
 const VID=0x303A,PID=0x4034,VENDOR_CLASS=0xff;
-const starter={schema:"aprc.program/1",initial_mode:"Default",state:{},macros:{},modes:{Default:{bindings:[]}}};
 let device=null,interfaceNumber=null,epOut=null,readEpoch=0,commandChain=Promise.resolve();
 let usbConnecting=false,usbClosing=false,programActionBusy=false;
 let manifestCache=null,activeProgramCache=null,programInfo=null,lastProgramError=null,compatFallback=null,editorDirty=false;
@@ -1595,9 +1591,12 @@ function setProgramMode(mode){
   $("showDebug").setAttribute("aria-pressed",String(next==="debug"));
   $("simpleEditor").hidden=next!=="simple";
   $("debugPanel").hidden=next!=="debug";
-  for(const id of ["advancedEditor","advancedOptions","advancedDiagnostics","clearDiag"])$(id).hidden=next!=="advanced";
-  $("upload").hidden=next==="debug";
-  $("read").hidden=next==="debug";
+  for(const id of ["advancedEditor","advancedDiagnostics","clearDiag"])$(id).hidden=!advancedMode;
+  const simpleActions=$("simpleConfigActions");
+  const actions=advancedMode?$("advancedConfigActions"):simpleActions;
+  const upload=$("upload"),read=$("read");
+  if(upload.parentNode!==actions)actions.prepend(upload,read);
+  simpleActions.hidden=next!=="simple";
   if(next==="advanced"){
     $("showAdvanced").setAttribute("data-recommended","false");
     updateEditorControls();
@@ -1769,8 +1768,15 @@ let lastJsonErrorOffset=null;
 function extractJsonSource(raw){
   const trimmed=String(raw??"").trim();
   const fenced=/^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
-  if(fenced)return {text:fenced[1].trim(),fenced:true};
-  return {text:trimmed,fenced:false};
+  return fenced?fenced[1].trim():trimmed;
+}
+function encodeProgramJson(program){
+  const source=JSON.stringify(program);
+  return {source,bytes:encoder.encode(source)};
+}
+function programJsonByteLimit(manifest){
+  const limit=Number(manifest?.limits?.max_json_bytes);
+  return Number.isSafeInteger(limit)&&limit>0?limit:0;
 }
 function offsetToLineCol(text,offset){
   const bounded=Math.max(0,Math.min(offset,text.length));
@@ -1931,15 +1937,11 @@ function validateAgainstManifest(parsed,manifest){
   return {warnings,summary};
 }
 function updateJsonInspector(){
-  const raw=$("source").value;
-  const extracted=extractJsonSource(raw);
-  const bytesText=extracted.text?encoder.encode(extracted.text).length+" B":"0 B";
-  const maxBytes=Number(manifestCache?.limits?.max_json_bytes);
-  const overBytes=Number.isSafeInteger(maxBytes)&&maxBytes>0&&encoder.encode(extracted.text).length>maxBytes;
-  $("jsonBytes").textContent=Number.isSafeInteger(maxBytes)&&maxBytes>0?bytesText+" / "+maxBytes+" B":bytesText;
-  $("formatJson").disabled=!extracted.text;
-  if(!extracted.text){
+  const source=extractJsonSource($("source").value);
+  const sizeLabel=$("jsonBytes");
+  if(!source){
     lastJsonErrorOffset=null;
+    sizeLabel.hidden=true;
     $("jsonStatus").setAttribute("data-state","empty");
     $("jsonStatus").textContent="草稿为空";
     $("jsonSummary").textContent="";
@@ -1948,30 +1950,31 @@ function updateJsonInspector(){
     return;
   }
   try{
-    const parsed=JSON.parse(extracted.text);
+    const parsed=JSON.parse(source);
+    const {bytes}=encodeProgramJson(parsed);
+    const maxBytes=programJsonByteLimit(manifestCache);
+    const overBytes=maxBytes>0&&bytes.length>maxBytes;
+    sizeLabel.textContent="保存大小 "+bytes.length+(maxBytes?" / "+maxBytes:"")+" B";
+    sizeLabel.hidden=false;
     lastJsonErrorOffset=null;
     $("locateJsonError").hidden=true;
     const check=validateAgainstManifest(parsed,manifestCache);
     $("jsonSummary").textContent=check.summary;
-    const issues=[...(overBytes?["配置字节数超过设备上限 "+maxBytes+" B。"]:[]),...check.warnings];
+    const issues=[...(overBytes?["配置保存大小超过设备上限 "+maxBytes+" B。"]:[]),...check.warnings];
     if(issues.length){
       $("jsonStatus").setAttribute("data-state","warn");
       $("jsonStatus").textContent="发现 "+issues.length+" 处预检提醒";
       $("jsonHint").textContent=issues[0];
       $("jsonHint").style.color="var(--warn)";
-    }else if(extracted.fenced){
-      $("jsonStatus").setAttribute("data-state","ok");
-      $("jsonStatus").textContent="已识别 Markdown 代码块";
-      $("jsonHint").textContent="保存或点击「格式化 JSON」时会自动剥离 ```json 外壳。";
-      $("jsonHint").style.color="var(--muted)";
     }else{
       $("jsonStatus").setAttribute("data-state","ok");
       $("jsonStatus").textContent="JSON 有效";
       $("jsonHint").textContent="";
     }
   }catch(e){
-    const loc=jsonErrorLocation(extracted.text,e);
+    const loc=jsonErrorLocation(source,e);
     lastJsonErrorOffset=loc?loc.offset:null;
+    sizeLabel.hidden=true;
     $("jsonStatus").setAttribute("data-state","error");
     $("jsonStatus").textContent=loc?"第 "+loc.line+" 行第 "+loc.col+" 列语法错误":"JSON 语法错误";
     $("jsonSummary").textContent="";
@@ -1989,21 +1992,12 @@ function focusJsonOffset(offset){
     source.setSelectionRange(start,end);
   }
 }
-function formatEditorJson(){
-  const raw=$("source").value;
-  const extracted=extractJsonSource(raw);
-  if(!extracted.text)return;
-  try{
-    const parsed=JSON.parse(extracted.text);
-    const formatted=JSON.stringify(parsed,null,2);
-    const changed=formatted!==raw;
-    setEditorSource(formatted,editorDirty||changed,extracted.fenced?"已剥离代码块并格式化 JSON。":"已格式化 JSON。",false);
-  }catch(e){
-    updateJsonInspector();
-    const loc=jsonErrorLocation(extracted.text,e);
-    setProgramNotice("JSON 语法错误"+(loc?"（第 "+loc.line+" 行第 "+loc.col+" 列）":"")+"："+e.message,true);
-    if(loc&&!extracted.fenced)focusJsonOffset(loc.offset);
-  }
+function formatEditorSource(){
+  const source=$("source");
+  const formatted=prettyJsonOrRaw(source.value);
+  if(formatted===source.value)return false;
+  source.value=formatted;
+  return true;
 }
 function setProgramNotice(text,error=false){
   $("programNote").textContent=text;
@@ -2495,12 +2489,50 @@ async function readProgram(expectedSource=$("source").value,reset=false){
     setProgramNotice(reset?"设备已恢复默认，刚才的草稿修改已保留。":"已读取设备配置，刚才的草稿修改已保留。");
     return;
   }
-  setEditorSource(deviceSource,false,reset?"已恢复默认配置。":"已读取设备配置。");
+  setEditorSource(prettyJsonOrRaw(deviceSource),false,reset?"已恢复默认配置。":"已读取设备配置。");
 }
-async function uploadProgram(expectedSource=$("source").value){programActionBusy=true;try{return await exclusive(async()=>{
-  if($("source").value!==expectedSource)throw new Error("配置草稿已修改，请重新保存。");
-  const extracted=extractJsonSource(expectedSource);
-  let value=extracted.text,editorAtUpload;try{const parsed=JSON.parse(value);value=JSON.stringify(parsed);$("source").value=JSON.stringify(parsed,null,2);editorAtUpload=$("source").value}catch(e){const loc=jsonErrorLocation(value,e);throw new Error("JSON 语法错误"+(loc?"（第 "+loc.line+" 行第 "+loc.col+" 列）":"")+"："+e.message)}const manifest=await readManifestUnlocked(),bytes=encoder.encode(value),maxBytes=Number(manifest?.limits?.max_json_bytes);if(!Number.isSafeInteger(maxBytes)||maxBytes<1)throw new Error("设备 Manifest 缺少有效的 Program 大小限制");if(bytes.length===0||bytes.length>maxBytes)throw new Error("Program 大小必须为 1.."+maxBytes+" 字节");setProgramNotice("正在保存配置…");let line=await sendAndWait("PROGRAM_BEGIN "+bytes.length,l=>l.startsWith("OK PROGRAM_BEGIN size="),5000);if(parseSize(line)!==bytes.length)throw new Error("设备拒绝 Program 大小");for(let offset=0;offset<bytes.length;offset+=160){const chunk=bytes.slice(offset,Math.min(offset+160,bytes.length));line=await sendAndWait("PROGRAM_DATA "+offset+" "+hex(chunk),l=>l.startsWith("OK PROGRAM_DATA offset="),5000);if(!line.includes("offset="+offset))throw new Error("设备拒绝数据块 "+offset);setProgramNotice("正在保存配置 "+Math.round((offset+chunk.length)*100/bytes.length)+"%")}line=await sendAndWait("PROGRAM_END",l=>l.startsWith("OK PROGRAM_VALIDATE_OK "),10000);if(line.startsWith("ERR "))throw new Error(errorText(line));await sendAndWait("PROGRAM_ACTIVATE",l=>l.startsWith("OK PROGRAM_ACTIVATED"),10000);activeProgramCache=value;compatFallback=null;renderCompatBanner();if($("source").value===editorAtUpload)setEditorSource(JSON.stringify(JSON.parse(value),null,2),false,"配置已保存并应用。");else setProgramNotice("配置已保存并应用，当前草稿修改已保留。")})}finally{programActionBusy=false}}
+async function uploadProgram(expectedSource=$("source").value){
+  programActionBusy=true;
+  try{
+    return await exclusive(async()=>{
+      if($("source").value!==expectedSource)throw new Error("配置草稿已修改，请重新保存。");
+      const draft=extractJsonSource(expectedSource);
+      let upload,editorAtUpload;
+      try{
+        const parsed=JSON.parse(draft);
+        upload=encodeProgramJson(parsed);
+        editorAtUpload=JSON.stringify(parsed,null,2);
+      }catch(e){
+        const loc=jsonErrorLocation(draft,e);
+        throw new Error("JSON 语法错误"+(loc?"（第 "+loc.line+" 行第 "+loc.col+" 列）":"")+"："+e.message);
+      }
+      $("source").value=editorAtUpload;
+      const {source,bytes}=upload;
+      const maxBytes=programJsonByteLimit(await readManifestUnlocked());
+      if(!maxBytes)throw new Error("设备 Manifest 缺少有效的 Program 大小限制");
+      if(bytes.length===0||bytes.length>maxBytes)throw new Error("Program 大小必须为 1.."+maxBytes+" 字节");
+      setProgramNotice("正在保存配置…");
+      let line=await sendAndWait("PROGRAM_BEGIN "+bytes.length,l=>l.startsWith("OK PROGRAM_BEGIN size="),5000);
+      if(parseSize(line)!==bytes.length)throw new Error("设备拒绝 Program 大小");
+      for(let offset=0;offset<bytes.length;offset+=160){
+        const chunk=bytes.slice(offset,Math.min(offset+160,bytes.length));
+        line=await sendAndWait("PROGRAM_DATA "+offset+" "+hex(chunk),l=>l.startsWith("OK PROGRAM_DATA offset="),5000);
+        if(!line.includes("offset="+offset))throw new Error("设备拒绝数据块 "+offset);
+        setProgramNotice("正在保存配置 "+Math.round((offset+chunk.length)*100/bytes.length)+"%");
+      }
+      line=await sendAndWait("PROGRAM_END",l=>l.startsWith("OK PROGRAM_VALIDATE_OK "),10000);
+      if(line.startsWith("ERR "))throw new Error(errorText(line));
+      await sendAndWait("PROGRAM_ACTIVATE",l=>l.startsWith("OK PROGRAM_ACTIVATED"),10000);
+      activeProgramCache=source;
+      compatFallback=null;
+      renderCompatBanner();
+      if($("source").value===editorAtUpload)setEditorSource(editorAtUpload,false,"配置已保存并应用。");
+      else setProgramNotice("配置已保存并应用，当前草稿修改已保留。");
+    });
+  }finally{
+    programActionBusy=false;
+  }
+}
 async function refreshInfo(){const line=await command("PROGRAM_INFO",l=>l.startsWith("OK PROGRAM_INFO "));const fields=Object.fromEntries(line.slice("OK PROGRAM_INFO ".length).split(" ").map(x=>x.split("=")).filter(x=>x.length===2));programInfo=fields}
 function renderDeviceIdentity(){
   const serial=device&&typeof device.serialNumber==="string"?device.serialNumber.trim():"";
@@ -2584,7 +2616,7 @@ else if(line.startsWith("OK PROGRAM_RUNTIME_STATE "))result.states.push(JSON.par
 else console.warn("忽略未知运行状态记录",line);}
 runtimeSnapshot=result;return result;
 })}
-function prettyJsonOrRaw(raw){try{return JSON.stringify(JSON.parse(raw),null,2)}catch(_){return raw}}
+function prettyJsonOrRaw(raw){try{return JSON.stringify(JSON.parse(extractJsonSource(raw)),null,2)}catch(_){return raw}}
 function buildAiContext(manifest,error,activeSource,compat=null){
   const raw=(error?.source??$("source").value).trim();
   const active=prettyJsonOrRaw(activeSource.trim());
@@ -3003,8 +3035,12 @@ async function refreshAll(){
     await readManifest();
     const source=await fetchProgramSource(true);
     if(device!==target)return;
-    if(!editorDirty)setEditorSource(source,false,"");
-    else if(!advancedMode)renderSimpleEditor();
+    if(!editorDirty){
+      setEditorSource(prettyJsonOrRaw(source),false,"");
+      if(editorMode==="simple"&&manifestCache?.meta?.program_schema===simpleFactory.schema&&!simpleProfile){
+        setProgramMode("advanced");
+      }
+    }else if(!advancedMode)renderSimpleEditor();
   },()=>{
     if(device===target)setProgramNotice("无法读取配置。请点击「读取配置」重试。",true);
   });
@@ -3482,12 +3518,15 @@ $("factory").addEventListener("click",()=>{
     await refreshInfo();
   });
 });
-$("source").addEventListener("input",()=>{
+$("source").addEventListener("input",event=>{
+  if(event?.inputType==="insertFromPaste")formatEditorSource();
   editorDirty=true;
   updateEditorControls();
   updateJsonInspector();
 });
-$("formatJson").addEventListener("click",formatEditorJson);
+$("source").addEventListener("blur",()=>{
+  if(formatEditorSource())updateJsonInspector();
+});
 $("locateJsonError").addEventListener("click",()=>{if(lastJsonErrorOffset!==null)focusJsonOffset(lastJsonErrorOffset);});
 $("clearDraft").addEventListener("click",()=>{
   const source=$("source");
@@ -3497,10 +3536,6 @@ $("clearDraft").addEventListener("click",()=>{
   updateAiButtons();
   setEditorSource("",true,"已清空草稿，可以粘贴新的配置。");
   source.focus();
-});
-$("factoryDraft").addEventListener("click",()=>{
-  if(editorDirty&&!window.confirm("用空白示例替换未保存的草稿？"))return;
-  setEditorSource(JSON.stringify(starter,null,2),true,"已载入空白示例。保存后生效。");
 });
 $("refresh").addEventListener("click",()=>doAction(async()=>{
   await refreshStatus();
