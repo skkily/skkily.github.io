@@ -3225,9 +3225,8 @@ function scheduleDebugLedColor(){
 }
 async function enterDebugSession(){
   if(!device||otaActive)return;
+  setDebugStatus("正在进入调试模式并屏蔽遥控器输出…");
   try{
-    await ensureWriteAuth("进入调试模式");
-    setDebugStatus("正在进入调试模式并屏蔽遥控器输出…");
     await command("DEBUG_MODE ON 60",l=>l.startsWith("OK DEBUG_MODE "));
     debugModeActive=true;
   }catch(e){
@@ -3551,14 +3550,8 @@ $("loadCompatDraft").addEventListener("click",()=>{
 });
 $("exportDiag").addEventListener("click",()=>runDiagnosticAction(exportDiagnosticBundle));
 $("exportDiagUser").addEventListener("click",()=>runDiagnosticAction(exportDiagnosticBundle));
-$("clearDiag").addEventListener("click",()=>runDiagnosticAction(async()=>{
-  await ensureWriteAuth("清空诊断记录");
-  await clearDiagnostics();
-}));
-$("startTouch").addEventListener("click",()=>doAction(async()=>{
-  await ensureWriteAuth("录制触摸数据");
-  await startTouchCapture();
-},message=>setDiagStatusMessage(message)));
+$("clearDiag").addEventListener("click",()=>runDiagnosticAction(clearDiagnostics));
+$("startTouch").addEventListener("click",startTouchCapture);
 $("stopTouch").addEventListener("click",stopTouchCapture);
 $("downloadTouch").addEventListener("click",saveTouchCapture);
 async function startFirmwareUpdate(){
