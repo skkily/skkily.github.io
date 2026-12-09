@@ -640,11 +640,6 @@ input[type=range].led-band-slider::-moz-range-thumb{
       </section>
       <section class="card section"><div class="head"><h2>固件更新</h2></div>
         <p class="note">设备版本 <b id="currentFirmwareVersion">—</b></p>
-        <div class="actions">
-          <button id="checkFirmware" class="secondary device" disabled>检查更新</button>
-          <a id="downloadFirmware" class="secondary" hidden download>下载固件</a>
-        </div>
-        <p id="firmwareCheckStatus" class="note" role="status" hidden></p>
         <input type="file" id="firmwareFile" aria-label="选择固件文件" accept=".bin,.enc,application/octet-stream" disabled>
         <div class="actions help">
           <button id="otaUpload" class="secondary device" disabled>上传固件</button>
@@ -1450,7 +1445,6 @@ let usbConnecting=false,usbClosing=false,programActionBusy=false;
 let manifestCache=null,activeProgramCache=null,programInfo=null,lastProgramError=null,compatFallback=null,editorDirty=false;
 let runtimeSnapshot=null,wearInfoCache=null,lastStatusCache=null,writeAuthSession=null;
 let otaActive=false,otaCancelable=false,otaCancelRequested=false;
-let firmwareCheck=null;
 let inbox=[],waiter=null;const encoder=new TextEncoder();
 const $=id=>document.getElementById(id);const deviceButtons=[...document.querySelectorAll(".device")];
 
@@ -2293,8 +2287,6 @@ async function closeDevice(message="已断开",error=false){
   remoteStatusFailures=0;
   compactStatusSupported=null;
   $("currentFirmwareVersion").textContent="—";
-  firmwareCheck=null;
-  showFirmwareCheck("");
   renderRemoteSummary();
   finishTouchCapture("USB 已断开");
   manifestCache=null;
@@ -2411,6 +2403,7 @@ function parseFirmwareVersion(version){
 }
 
 function displayFirmwareVersion(version){
+  if (/^[0-9a-f]{7,40}$/i.test(version)) return "开发版（"+version+"）";
   return parseFirmwareVersion(version)?"V"+version.replace(/^v/i,""):(version||"未知");
 }
 
@@ -2431,63 +2424,6 @@ function compareFirmwareVersions(candidate,installed){
     return x>y?1:-1;
   }
   return Math.sign(a.prerelease.length-b.prerelease.length);
-}
-
-function readFirmwareCatalog(catalog){
-  if(catalog?.schema!==1||!Array.isArray(catalog.releases))throw new Error("发布清单无效");
-  for(const release of catalog.releases){
-    if(!parseFirmwareVersion(release?.version)||!Array.isArray(release.hw_revisions)||!release.hw_revisions.length||
-        !release.hw_revisions.every(revision=>Number.isInteger(revision)&&revision>=0&&revision<255)||
-        !["bin","enc"].includes(release.format)||!(/^[a-f0-9]{64}$/.test(release.sha256??"")))
-      throw new Error("发布清单无效");
-  }
-  return catalog.releases;
-}
-
-function showFirmwareCheck(message,release=null){
-  const status=$("firmwareCheckStatus"),link=$("downloadFirmware");
-  status.textContent=message;
-  status.hidden=!message;
-  link.hidden=!release;
-  if(release)link.href=`firmware/${encodeURIComponent(release.version)}/aprc_adapter-ota.${release.format}`;
-  else link.removeAttribute("href");
-}
-
-async function checkFirmwareUpdates(){
-  if($("checkFirmware").disabled)return;
-  const target=device;
-  const request={};
-  firmwareCheck=request;
-  updateDiagnosticControls();
-  showFirmwareCheck("正在检查更新…");
-  try{
-    const manifest=manifestCache??await readManifest().catch(()=>null);
-    if(firmwareCheck!==request||device!==target)return;
-    if(!manifest?.meta){showFirmwareCheck("无法读取设备版本。请重新连接后重试。");return;}
-    const response=await fetch("firmware/latest.json",{cache:"no-store",signal:AbortSignal.timeout(8000)});
-    if(!response.ok)throw new Error("无法读取发布清单");
-    const releases=readFirmwareCatalog(await response.json());
-    if(firmwareCheck!==request||device!==target)return;
-    if(!releases.length){showFirmwareCheck("暂无正式固件发布。");return;}
-    const board=manifest.meta?.board;
-    if(!Number.isInteger(board?.hw_rev)||typeof board.ota_enc!=="boolean"){
-      showFirmwareCheck("无法确认此设备适用的在线固件。");return;
-    }
-    const format=board.ota_enc?"enc":"bin";
-    const release=releases.filter(item=>item.format===format&&item.hw_revisions.includes(board.hw_rev))
-      .reduce((latest,item)=>!latest||compareFirmwareVersions(item.version,latest.version)>0?item:latest,null);
-    if(!release){showFirmwareCheck("暂无适用于当前设备的正式固件。");return;}
-    const comparison=compareFirmwareVersions(release.version,manifest.meta?.firmware_version);
-    const version=displayFirmwareVersion(release.version);
-    if(comparison===1)showFirmwareCheck(`有可用更新 · ${version}`,release);
-    else if(comparison===0)showFirmwareCheck(`已是最新版本 · ${version}`);
-    else if(comparison===-1)showFirmwareCheck(`设备版本高于线上版本 · ${version}`);
-    else showFirmwareCheck(`线上版本 ${version} · 无法判断设备版本的新旧。`,release);
-  }catch(_){
-    if(firmwareCheck===request&&device===target)showFirmwareCheck("无法检查更新。请确认网络连接后重试。");
-  }finally{
-    if(firmwareCheck===request){firmwareCheck=null;updateDiagnosticControls();}
-  }
 }
 
 async function uploadFirmware(bytes,target){
@@ -2879,7 +2815,6 @@ function updateDiagnosticControls(){
   const idle=available&&!diagnosticBusy&&!touchCapture;
   for(const id of ["exportDiag","clearDiag","startTouch","touchSeconds"])$(id).disabled=!idle;
   for(const id of ["firmwareFile","otaUpload"])$(id).disabled=!idle||!!bluetoothAction;
-  $("checkFirmware").disabled=!idle||!!bluetoothAction||!!firmwareCheck;
   $("stopTouch").disabled=!available||!touchCapture?.started||touchCapture.stopping;
   $("downloadTouch").hidden=!lastTouchDownload;
 }
@@ -3681,7 +3616,6 @@ async function startFirmwareUpdate(){
   }
 }
 $("otaUpload").addEventListener("click",startFirmwareUpdate);
-$("checkFirmware").addEventListener("click",checkFirmwareUpdates);
 $("otaAbort").addEventListener("click",()=>{
   if(!otaCancelable||otaCancelRequested)return;
   otaCancelRequested=true;
