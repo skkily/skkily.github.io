@@ -287,18 +287,6 @@ input[type=number]{width:84px;font-variant-numeric:tabular-nums}
   color:var(--muted);
 }
 .mode-switch button[aria-pressed="true"]{color:#fff;background:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.18)}
-.mode-switch button[data-recommended="true"][aria-pressed="false"]{
-  color:var(--accent);
-  border-color:var(--accent);
-  background:color-mix(in srgb,var(--panel) 84%,var(--accent));
-  box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 24%,transparent);
-}
-@media(prefers-reduced-motion:no-preference){
-  .mode-switch button[data-recommended="true"][aria-pressed="false"]{animation:advanced-highlight 2.2s ease-in-out 2}
-  @keyframes advanced-highlight{
-    50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 42%,transparent)}
-  }
-}
 [hidden]{display:none!important}
 [role=status]:empty{display:none}
 summary{cursor:pointer;font-weight:700;list-style-position:inside;padding:2px 0;border-radius:6px}
@@ -1592,10 +1580,7 @@ function setProgramMode(mode){
   const upload=$("upload"),read=$("read");
   if(upload.parentNode!==actions)actions.prepend(upload,read);
   simpleActions.hidden=next!=="simple";
-  if(next==="advanced"){
-    $("showAdvanced").setAttribute("data-recommended","false");
-    updateEditorControls();
-  }else if(next==="simple"){
+  if(next==="simple"){
     renderSimpleEditor();
   }else{
     updateEditorControls();
@@ -1710,7 +1695,6 @@ function renderSimpleEditor(){
   }
   $("simpleFields").hidden=!simpleProfile;
   $("simpleTemplate").hidden=!ready||!!simpleProfile;
-  $("showAdvanced").setAttribute("data-recommended",String(ready&&!simpleProfile));
   updateEditorControls();
   if(!simpleProfile){
     $("simpleNote").textContent=ready?
@@ -2308,7 +2292,6 @@ const deviceErrorMessages=new Map([
   ["busy","蓝牙正在连接或已有操作进行中。"],
   ["no saved remote","没有可重新连接的遥控器。请先配对。"],
   ["link control unavailable","蓝牙尚未就绪。请稍后重试。"],
-  ["logs disabled","当前固件不支持读取最近日志。可以下载诊断报告。"],
   ["busy audio","麦克风正在使用。请结束录音后再试。"],
   ["busy stream","正在录制触摸数据。请结束录制后再试。"],
   ["busy export","正在导出诊断。请稍后重试。"],
