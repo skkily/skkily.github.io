@@ -1450,6 +1450,8 @@ const $=id=>document.getElementById(id);const deviceButtons=[...document.querySe
 
 // Starter profile mirrors the firmware factory Program, including microphone lifecycle.
 const simpleFactory={"schema":"aprc.program/1","initial_mode":"Default","state":{},"macros":{},"modes":{"Default":{"bindings":[{"on":{"event":"button.press","button":"TV"},"do":[{"call":"hid.consumer.tap","args":{"usage":"AC_HOME"}}]},{"on":{"event":"button.press","button":"VOL_UP"},"do":[{"call":"hid.consumer.tap","args":{"usage":"VOLUME_UP"}}]},{"on":{"event":"button.press","button":"VOL_DOWN"},"do":[{"call":"hid.consumer.tap","args":{"usage":"VOLUME_DOWN"}}]},{"on":{"event":"button.press","button":"MUTE"},"do":[{"call":"hid.consumer.tap","args":{"usage":"MUTE"}}]},{"on":{"event":"button.press","button":"PLAY_PAUSE"},"do":[{"call":"hid.consumer.tap","args":{"usage":"PLAY_PAUSE"}}]},{"on":{"event":"button.press","button":"BACK"},"do":[{"call":"hid.keyboard.tap","args":{"key":"ESCAPE"}}]},{"on":{"event":"button.press","button":"UP"},"do":[{"call":"hid.keyboard.tap","args":{"key":"ARROW_UP"}}]},{"on":{"event":"button.press","button":"RIGHT"},"do":[{"call":"hid.keyboard.tap","args":{"key":"ARROW_RIGHT"}}]},{"on":{"event":"button.press","button":"DOWN"},"do":[{"call":"hid.keyboard.tap","args":{"key":"ARROW_DOWN"}}]},{"on":{"event":"button.press","button":"LEFT"},"do":[{"call":"hid.keyboard.tap","args":{"key":"ARROW_LEFT"}}]},{"on":{"event":"button.press","button":"SELECT"},"do":[{"call":"hid.mouse.hold","args":{"button":"LEFT"}}]},{"on":{"event":"button.press","button":"SIRI"},"do":[{"call":"audio.capture.open","args":{"head_discard_ms":0}},{"call":"hid.consumer.tap","args":{"usage":"SIRI_DICTATION"}}]},{"on":{"event":"button.release","button":"SIRI"},"do":[{"call":"audio.capture.close"}]},{"on":{"event":"audio.capture.drained"},"do":[{"call":"hid.consumer.tap","args":{"usage":"SIRI_DICTATION"}}]}]}}};
+const simpleTapDragEnabled="touch.mouse.tap_drag_enabled";
+const simpleTapDragLock="touch.mouse.tap_drag_lock_s";
 const simpleParameterGroups = [
   {id:"simplePointer",fields:{
     "touch.mouse.sensitivity":"鼠标速度",
@@ -1457,7 +1459,9 @@ const simpleParameterGroups = [
     "touch.mouse.invert_x":"反转横向",
     "touch.mouse.invert_y":"反转纵向",
     "touch.mouse.tap_click_enabled":"轻触点击",
-    "touch.mouse.tap_max_duration_s":"最长轻触（秒）"
+    "touch.mouse.tap_max_duration_s":"最长轻触（秒）",
+    [simpleTapDragEnabled]:"双击拖拽",
+    [simpleTapDragLock]:"松手后保持拖拽（秒）"
   }},
   {id:"simpleScroll",fields:{
     "touch.mouse.ring_scroll_enabled":"启用滚动",
@@ -1612,7 +1616,7 @@ function addSimpleOption(select,label,value){
   select.append(option);
 }
 
-function updateSimpleParameter(profile,parameter,value){
+function setSimpleParameter(profile,parameter,value){
   const current=profile.entries.get(parameter.setter);
   if(value===undefined){
     if(current)profile.mode.on_enter=profile.mode.on_enter.filter(action=>action!==current);
@@ -1625,10 +1629,9 @@ function updateSimpleParameter(profile,parameter,value){
     profile.entries.set(parameter.setter,action);
   }
   if(!profile.mode.on_enter?.length)delete profile.mode.on_enter;
-  setEditorSource(JSON.stringify(profile.program,null,2),true,"有未保存的配置修改。",false);
 }
 
-function renderSimpleParameter(profile,parameter,container){
+function renderSimpleParameter(profile,parameter,container,setValue=value=>setSimpleParameter(profile,parameter,value)){
   const discrete=parameter.type==="boolean"||parameter.type==="enum";
   const control=document.createElement(discrete?"select":"input");
   const action=profile.entries.get(parameter.setter);
@@ -1657,9 +1660,31 @@ function renderSimpleParameter(profile,parameter,container){
       if(parameter.type==="boolean")value=control.value==="true";
       else value=Number(control.value);
     }
-    if(value===undefined||simpleParameterValue(parameter,value))updateSimpleParameter(profile,parameter,value);
+    if(value!==undefined&&!simpleParameterValue(parameter,value))return;
+    setValue(value);
+    setEditorSource(JSON.stringify(profile.program,null,2),true,"有未保存的配置修改。",false);
   });
   addSimpleField(container,parameter.label,control);
+  return control;
+}
+
+function renderSimpleTapDrag(profile,enabled,delay,container){
+  const defaultDelay=0.4;
+  const effectiveValue=parameter=>profile.entries.get(parameter.setter)?.args[parameter.arg]??parameter.default;
+  const switchControl=renderSimpleParameter(profile,enabled,container,value=>{
+    setSimpleParameter(profile,enabled,value);
+    const on=effectiveValue(enabled);
+    if(on&&!profile.entries.has(delay.setter))setSimpleParameter(profile,delay,defaultDelay);
+    delayControl.disabled=!on;
+    delayControl.value=String(profile.entries.has(delay.setter)?effectiveValue(delay):defaultDelay);
+  });
+  switchControl.title="需要开启轻触点击。连续轻触两次，第二次按住并移动。";
+  const delayControl=renderSimpleParameter(profile,delay,container,value=>{
+    setSimpleParameter(profile,delay,value??defaultDelay);
+  });
+  delayControl.disabled=!effectiveValue(enabled);
+  delayControl.placeholder=String(defaultDelay)+"（默认）";
+  if(!delayControl.value)delayControl.value=String(delayControl.disabled?defaultDelay:delay.default);
 }
 
 function renderSimpleBinding(profile,name,container){
@@ -1704,12 +1729,16 @@ function renderSimpleEditor(){
   }
   $("simpleNote").textContent="留空使用设备默认值。";
   const parameters=new Map(simpleProfile.parameters.map(parameter=>[parameter.path+"."+parameter.name,parameter]));
+  const dragDelay=parameters.get(simpleTapDragLock);
   for(const group of simpleParameterGroups){
     const container=$(group.id+"Fields");
     const fields=Object.keys(group.fields).filter(name=>parameters.has(name));
     $(group.id).hidden=fields.length===0;
     container.replaceChildren();
-    for(const name of fields)renderSimpleParameter(simpleProfile,parameters.get(name),container);
+    for(const name of fields){
+      if(name===simpleTapDragEnabled&&dragDelay)renderSimpleTapDrag(simpleProfile,parameters.get(name),dragDelay,container);
+      else if(name!==simpleTapDragLock||!parameters.has(simpleTapDragEnabled))renderSimpleParameter(simpleProfile,parameters.get(name),container);
+    }
   }
   $("simpleSecondarySettings").hidden=$("simpleScroll").hidden&&$("simpleLed").hidden;
   const buttons=new Set(simpleProfile.buttons.map(button=>button.name));
